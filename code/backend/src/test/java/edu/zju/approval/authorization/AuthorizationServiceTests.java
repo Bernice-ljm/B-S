@@ -122,8 +122,7 @@ class AuthorizationServiceTests {
     private WorkflowInstance pendingWorkflow(long applicationId, long currentAssigneeId, long nextAssigneeId) {
         var current = node(1, 1, WorkflowNodeStatus.PENDING,
                 task(1, 1, currentAssigneeId, WorkflowTaskStatus.PENDING));
-        var next = node(2, 2, WorkflowNodeStatus.WAITING,
-                task(2, 2, nextAssigneeId, WorkflowTaskStatus.PENDING));
+        var next = node(2, 2, WorkflowNodeStatus.WAITING, null);
         return new WorkflowInstance(1L, applicationId, null, "PROCUREMENT_V1",
                 WorkflowInstanceStatus.PENDING, 1L, 0, NOW, NOW, null, List.of(current, next));
     }

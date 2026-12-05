@@ -7,6 +7,12 @@
         WHERE id = #{id}
     </select>
 
+    <select id="findByCode" resultType="edu.zju.approval.organization.DepartmentRecord">
+        SELECT id, department_code, name, parent_id, status, created_at, updated_at
+        FROM departments
+        WHERE department_code = #{departmentCode}
+    </select>
+
     <select id="existsById" resultType="boolean">
         SELECT EXISTS(SELECT 1 FROM departments WHERE id = #{id})
     </select>

@@ -21,6 +21,8 @@ code/backend/target/
 code/frontend/node_modules/
 code/frontend/dist/
 code/frontend/.vite/
+code/frontend/playwright-report/
+code/frontend/test-results/
 
 # Runtime data must not enter source control
 uploads/

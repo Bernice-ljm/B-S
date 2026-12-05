@@ -1,0 +1,141 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="edu.zju.approval.application.draft.ApplicationDraftMapper">
+    <select id="findApplication" resultType="edu.zju.approval.application.draft.ApplicationDraftHeader">
+        SELECT a.id, a.application_no, a.application_type, a.applicant_id, a.department_id,
+               a.title, a.remarks, a.total_amount_minor, a.template_version_id,
+               a.source_application_id, a.status, a.row_version, a.submitted_at,
+               a.created_at, a.updated_at,
+               EXISTS(SELECT 1 FROM procurement_details pd WHERE pd.application_id = a.id)
+                   AS procurement_details_present,
+               EXISTS(SELECT 1 FROM travel_details td WHERE td.application_id = a.id)
+                   AS travel_details_present,
+               EXISTS(SELECT 1 FROM reimbursement_details rd WHERE rd.application_id = a.id)
+                   AS reimbursement_details_present
+        FROM applications a
+        WHERE a.id = #{applicationId}
+    </select>
+
+    <select id="findAttachmentBindings" resultType="edu.zju.approval.application.draft.AttachmentBinding">
+        SELECT b.application_id, b.attachment_id, b.purpose, b.quote_id,
+               b.created_at AS bound_at, a.uploader_id, a.original_name, a.mime_type,
+               a.size_bytes, a.sha256, a.created_at AS attachment_created_at
+        FROM attachment_binds b
+        JOIN attachments a ON a.id = b.attachment_id
+        WHERE b.application_id = #{applicationId}
+        ORDER BY b.attachment_id ASC
+    </select>
+
+    <select id="findProcurementDetails" resultType="edu.zju.approval.application.draft.ProcurementDetails">
+        SELECT application_id, reason, expected_date, budget_minor, chosen_quote_id,
+               single_source, single_source_reason
+        FROM procurement_details
+        WHERE application_id = #{applicationId}
+    </select>
+
+    <select id="findProcurementItems" resultType="edu.zju.approval.application.draft.ProcurementItem">
+        SELECT id, procurement_id, item_name, specification, quantity, unit,
+               unit_price_minor, line_total_minor, sequence_no
+        FROM procurement_items
+        WHERE procurement_id = #{applicationId}
+        ORDER BY sequence_no ASC, id ASC
+    </select>
+
+    <select id="findProcurementQuotes" resultType="edu.zju.approval.application.draft.ProcurementQuote">
+        SELECT id, procurement_id, supplier_name, quote_total_minor, quoted_at,
+               is_selected AS selected, selection_reason, purchase_url
+        FROM procurement_quotes
+        WHERE procurement_id = #{applicationId}
+        ORDER BY quoted_at ASC, id ASC
+    </select>
+
+    <select id="findTravelDetails" resultType="edu.zju.approval.application.draft.TravelDetails">
+        SELECT application_id, purpose, origin, destination, start_at, end_at,
+               budget_minor, duration_days, transport_mode, transport_mode_note
+        FROM travel_details
+        WHERE application_id = #{applicationId}
+    </select>
+
+    <select id="findTravelCompanions" resultType="edu.zju.approval.application.draft.TravelCompanion">
+        SELECT id, travel_application_id, sequence_no, companion_type,
+               companion_user_id, companion_name
+        FROM travel_companions
+        WHERE travel_application_id = #{applicationId}
+        ORDER BY sequence_no ASC, id ASC
+    </select>
+
+    <select id="findReimbursementDetails" resultType="edu.zju.approval.application.draft.ReimbursementDetails">
+        SELECT application_id, source_application_id, explanation,
+               budget_policy_snapshot, over_budget_reason
+        FROM reimbursement_details
+        WHERE application_id = #{applicationId}
+    </select>
+
+    <select id="findExpenseItems" resultType="edu.zju.approval.application.draft.ExpenseItem">
+        SELECT id, reimbursement_id, expense_type, incurred_at, amount_minor,
+               purpose, no_receipt_exception, exception_reason, sequence_no
+        FROM expense_items
+        WHERE reimbursement_id = #{applicationId}
+        ORDER BY sequence_no ASC, id ASC
+    </select>
+
+    <select id="findReimbursementReceipts" resultType="edu.zju.approval.application.draft.ReimbursementReceipt">
+        SELECT r.expense_item_id, r.attachment_id, r.reimbursement_id, r.receipt_no,
+               a.uploader_id, a.original_name, a.mime_type, a.size_bytes, a.sha256,
+               a.created_at AS attachment_created_at
+        FROM item_receipts r
+        JOIN expense_items e
+          ON e.id = r.expense_item_id
+         AND e.reimbursement_id = r.reimbursement_id
+        JOIN attachments a ON a.id = r.attachment_id
+        WHERE r.reimbursement_id = #{applicationId}
+        ORDER BY e.sequence_no ASC, r.attachment_id ASC
+    </select>
+
+    <select id="findWorkflowTemplateByVersionId" resultType="edu.zju.approval.application.draft.WorkflowTemplate">
+        SELECT t.id, t.template_key, t.name, t.description, t.status,
+               t.created_by, t.created_at, t.updated_at
+        FROM workflow_template_versions v
+        JOIN workflow_templates t ON t.id = v.template_id
+        WHERE v.id = #{templateVersionId}
+    </select>
+
+    <select id="findWorkflowTemplateVersion" resultType="edu.zju.approval.application.draft.WorkflowTemplateVersion">
+        SELECT id, template_id, version_no, status, department_scope,
+               published_at, created_by, created_at
+        FROM workflow_template_versions
+        WHERE id = #{templateVersionId}
+    </select>
+
+    <select id="findTemplateVersionDepartments" resultType="edu.zju.approval.application.draft.WorkflowTemplateVersionDepartment">
+        SELECT template_version_id, department_id, scope_type
+        FROM workflow_template_version_departments
+        WHERE template_version_id = #{templateVersionId}
+        ORDER BY department_id ASC
+    </select>
+
+    <select id="findTemplateFields" resultType="edu.zju.approval.application.draft.TemplateFieldDefinition">
+        SELECT id, template_version_id, field_key, label, data_type,
+               required, CAST(validation_rule AS CHAR) AS validation_rule, sequence_no
+        FROM template_fields
+        WHERE template_version_id = #{templateVersionId}
+        ORDER BY sequence_no ASC, id ASC
+    </select>
+
+    <select id="findApplicationFieldValues" resultType="edu.zju.approval.application.draft.ApplicationFieldValue">
+        SELECT id, application_id, template_version_id, template_field_id, value_text
+        FROM application_field_values
+        WHERE application_id = #{applicationId}
+        ORDER BY template_field_id ASC, id ASC
+    </select>
+
+    <select id="findApplicationFieldAttachments" resultType="edu.zju.approval.application.draft.ApplicationFieldAttachment">
+        SELECT fa.application_id, fa.template_field_id, fa.attachment_id, fa.sequence_no,
+               a.uploader_id, a.original_name, a.mime_type, a.size_bytes, a.sha256,
+               a.created_at AS attachment_created_at
+        FROM application_field_attachments fa
+        JOIN attachments a ON a.id = fa.attachment_id
+        WHERE fa.application_id = #{applicationId}
+        ORDER BY fa.template_field_id ASC, fa.sequence_no ASC, fa.attachment_id ASC
+    </select>
+</mapper>

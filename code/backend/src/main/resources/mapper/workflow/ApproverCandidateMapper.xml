@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="edu.zju.approval.workflow.approver.ApproverCandidateMapper">
+    <select id="findEffectiveAssignments"
+            resultType="edu.zju.approval.workflow.approver.ApproverCandidateRecord">
+        SELECT pa.id AS assignment_id,
+               pa.user_id,
+               p.department_id,
+               pa.position_id,
+               p.duty_key,
+               pa.assignment_type,
+               d.status AS department_status,
+               p.status AS position_status,
+               u.status AS user_status,
+               pa.assigned_at AS assignment_effective_from,
+               pa.ended_at AS assignment_effective_until,
+               p.effective_from AS position_effective_from,
+               p.effective_to AS position_effective_until
+        FROM position_assignments pa
+        JOIN approval_positions p ON p.id = pa.position_id
+        JOIN departments d ON d.id = p.department_id
+        JOIN users u ON u.id = pa.user_id
+        WHERE p.department_id = #{departmentId}
+          AND p.duty_key = #{dutyKey}
+          AND p.effective_from &lt;= #{effectiveAt}
+          AND (p.effective_to IS NULL OR p.effective_to &gt; #{effectiveAt})
+          AND pa.assigned_at &lt;= #{effectiveAt}
+          AND (pa.ended_at IS NULL OR pa.ended_at &gt; #{effectiveAt})
+        ORDER BY pa.id
+    </select>
+</mapper>

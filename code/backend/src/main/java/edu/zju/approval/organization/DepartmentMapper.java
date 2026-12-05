@@ -10,5 +10,7 @@ public interface DepartmentMapper {
 
     Optional<DepartmentRecord> findById(@Param("id") long id);
 
+    Optional<DepartmentRecord> findByCode(@Param("departmentCode") String departmentCode);
+
     boolean existsById(@Param("id") long id);
 }

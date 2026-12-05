@@ -1,0 +1,26 @@
+services:
+  mysql:
+    restart: "no"
+    tmpfs:
+      - /var/lib/mysql:rw,noexec,nosuid,size=1g
+    volumes: !override
+      - ./mysql-init/01-create-migration-user.sh:/docker-entrypoint-initdb.d/01-create-migration-user.sh:ro
+    command:
+      - --character-set-server=utf8mb4
+      - --collation-server=utf8mb4_0900_ai_ci
+      - --default-time-zone=+08:00
+      - --skip-log-bin
+  backend:
+    restart: "no"
+    environment:
+      SPRING_PROFILES_ACTIVE: acceptance
+      SESSION_COOKIE_SECURE: "false"
+      APP_ACCEPTANCE_SEED_ENABLED: "true"
+      APP_ACCEPTANCE_SEED_PASSWORD: "${ACCEPTANCE_USER_PASSWORD:?ACCEPTANCE_USER_PASSWORD must be set}"
+    volumes: !override
+      - acceptance-attachments:/var/lib/approval/attachments
+  frontend:
+    restart: "no"
+
+volumes:
+  acceptance-attachments:

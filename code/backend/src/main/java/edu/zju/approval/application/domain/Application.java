@@ -10,7 +10,10 @@ public record Application(
         long applicantId,
         long departmentId,
         String title,
+        String remarks,
         Long totalAmountMinor,
+        Long templateVersionId,
+        Long sourceApplicationId,
         ApplicationStatus status,
         LocalDateTime submittedAt,
         LocalDateTime createdAt,
@@ -33,6 +36,15 @@ public record Application(
         if ((status == ApplicationStatus.DRAFT) != (submittedAt == null)) {
             throw new IllegalArgumentException("Only drafts may have no submittedAt timestamp");
         }
+    }
+
+    public Application(Long id, String applicationNo, ApplicationType applicationType,
+                       long applicantId, long departmentId, String title,
+                       Long totalAmountMinor, ApplicationStatus status,
+                       LocalDateTime submittedAt, LocalDateTime createdAt,
+                       LocalDateTime updatedAt, int rowVersion) {
+        this(id, applicationNo, applicationType, applicantId, departmentId, title, null,
+                totalAmountMinor, null, null, status, submittedAt, createdAt, updatedAt, rowVersion);
     }
 
     public Application submit(LocalDateTime occurredAt) {
@@ -60,6 +72,7 @@ public record Application(
             throw new InvalidApplicationStateTransitionException(status, target);
         }
         return new Application(id, applicationNo, applicationType, applicantId, departmentId, title,
-                totalAmountMinor, target, nextSubmittedAt, createdAt, occurredAt, rowVersion);
+                remarks, totalAmountMinor, templateVersionId, sourceApplicationId,
+                target, nextSubmittedAt, createdAt, occurredAt, rowVersion);
     }
 }

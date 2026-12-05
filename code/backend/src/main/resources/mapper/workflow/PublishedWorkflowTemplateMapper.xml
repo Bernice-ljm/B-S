@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="edu.zju.approval.workflow.definition.PublishedWorkflowTemplateMapper">
+    <select id="findHeader" resultType="edu.zju.approval.workflow.definition.PublishedTemplateHeader">
+        SELECT t.id AS template_id, t.template_key, t.name AS template_name,
+               t.status AS template_status, v.id AS template_version_id,
+               v.version_no, v.status AS version_status, v.department_scope, v.published_at
+        FROM workflow_template_versions v
+        JOIN workflow_templates t ON t.id = v.template_id
+        WHERE v.id = #{templateVersionId}
+    </select>
+
+    <select id="findDepartmentIds" resultType="long">
+        SELECT department_id
+        FROM workflow_template_version_departments
+        WHERE template_version_id = #{templateVersionId}
+        ORDER BY department_id ASC
+    </select>
+
+    <select id="findFields" resultType="edu.zju.approval.workflow.definition.PublishedTemplateFieldRow">
+        SELECT id, template_version_id, field_key, data_type, required, sequence_no
+        FROM template_fields
+        WHERE template_version_id = #{templateVersionId}
+        ORDER BY sequence_no ASC, id ASC
+    </select>
+
+    <select id="findNodes" resultType="edu.zju.approval.workflow.definition.PublishedTemplateNodeRow">
+        SELECT id, template_version_id, sequence_no, node_name, approval_mode, duty_key,
+               CAST(assignee_rule AS CHAR CHARACTER SET utf8mb4) AS assignee_rule,
+               CAST(condition_rule AS CHAR CHARACTER SET utf8mb4) AS condition_rule
+        FROM template_nodes
+        WHERE template_version_id = #{templateVersionId}
+        ORDER BY sequence_no ASC, id ASC
+    </select>
+</mapper>

@@ -1,8 +1,14 @@
 name: enterprise-approval
 
+x-logging: &default-logging
+  driver: json-file
+  options:
+    max-size: "${LOG_MAX_SIZE:-10m}"
+    max-file: "${LOG_MAX_FILES:-5}"
+
 services:
   mysql:
-    image: mysql:8.4
+    image: mysql:8.4.13
     restart: unless-stopped
     environment:
       TZ: Asia/Shanghai
@@ -10,12 +16,15 @@ services:
       MYSQL_DATABASE: "${MYSQL_DATABASE:-enterprise_approval}"
       MYSQL_USER: "${MYSQL_USER:-approval_app}"
       MYSQL_PASSWORD: "${MYSQL_PASSWORD:?MYSQL_PASSWORD must be set}"
+      MYSQL_MIGRATION_USER: "${MYSQL_MIGRATION_USER:-approval_migrator}"
+      MYSQL_MIGRATION_PASSWORD: "${MYSQL_MIGRATION_PASSWORD:?MYSQL_MIGRATION_PASSWORD must be set}"
     command:
       - --character-set-server=utf8mb4
       - --collation-server=utf8mb4_0900_ai_ci
       - --default-time-zone=+08:00
     volumes:
       - mysql-data:/var/lib/mysql
+      - ./mysql-init/01-create-migration-user.sh:/docker-entrypoint-initdb.d/01-create-migration-user.sh:ro
     healthcheck:
       test: ["CMD-SHELL", "MYSQL_PWD=$${MYSQL_ROOT_PASSWORD} mysqladmin ping -h 127.0.0.1 -uroot --silent"]
       interval: 10s
@@ -23,7 +32,28 @@ services:
       retries: 10
       start_period: 30s
     networks:
-      - approval-internal
+      - database
+    logging: *default-logging
+
+  migrator:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    restart: "no"
+    depends_on:
+      mysql:
+        condition: service_healthy
+    environment:
+      TZ: Asia/Shanghai
+      DB_URL: "jdbc:mysql://mysql:3306/${MYSQL_DATABASE:-enterprise_approval}?useUnicode=true&characterEncoding=UTF-8&connectionCollation=utf8mb4_0900_ai_ci&connectionTimeZone=Asia/Shanghai&forceConnectionTimeZoneToSession=true&useSSL=false&allowPublicKeyRetrieval=true"
+      DB_USERNAME: "${MYSQL_MIGRATION_USER:-approval_migrator}"
+      DB_PASSWORD: "${MYSQL_MIGRATION_PASSWORD:?MYSQL_MIGRATION_PASSWORD must be set}"
+      SPRING_MAIN_WEB_APPLICATION_TYPE: none
+      APP_PERSISTENCE_ENABLED: "false"
+      APP_MIGRATION_ONLY: "true"
+    networks:
+      - database
+    logging: *default-logging
 
   backend:
     build:
@@ -33,18 +63,20 @@ services:
     depends_on:
       mysql:
         condition: service_healthy
+      migrator:
+        condition: service_completed_successfully
     environment:
       TZ: Asia/Shanghai
       SERVER_PORT: 8080
       DB_URL: "jdbc:mysql://mysql:3306/${MYSQL_DATABASE:-enterprise_approval}?useUnicode=true&characterEncoding=UTF-8&connectionCollation=utf8mb4_0900_ai_ci&connectionTimeZone=Asia/Shanghai&forceConnectionTimeZoneToSession=true&useSSL=false&allowPublicKeyRetrieval=true"
       DB_USERNAME: "${MYSQL_USER:-approval_app}"
       DB_PASSWORD: "${MYSQL_PASSWORD:?MYSQL_PASSWORD must be set}"
+      SPRING_FLYWAY_ENABLED: "false"
+      SPRING_PROFILES_ACTIVE: "${SPRING_PROFILES_ACTIVE:-prod}"
       ATTACHMENT_STORAGE_PATH: /var/lib/approval/attachments
       DB_POOL_MIN_IDLE: "${DB_POOL_MIN_IDLE:-2}"
       DB_POOL_MAX_SIZE: "${DB_POOL_MAX_SIZE:-10}"
-      SESSION_COOKIE_SECURE: "${SESSION_COOKIE_SECURE:-false}"
-    ports:
-      - "${BACKEND_PORT:-8080}:8080"
+      SESSION_COOKIE_SECURE: "${SESSION_COOKIE_SECURE:-true}"
     volumes:
       - attachment-volume:/var/lib/approval/attachments
     tmpfs:
@@ -56,12 +88,36 @@ services:
       retries: 5
       start_period: 30s
     networks:
-      - approval-internal
+      - database
+      - application
+    logging: *default-logging
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    depends_on:
+      backend:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:${APP_PORT:-8080}:8080"
+    healthcheck:
+      test: ["CMD", "wget", "--quiet", "--tries=1", "--spider", "http://127.0.0.1:8080/healthz"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+    networks:
+      - application
+    logging: *default-logging
 
 volumes:
   mysql-data:
   attachment-volume:
 
 networks:
-  approval-internal:
+  database:
+    internal: true
+  application:
     driver: bridge

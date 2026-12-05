@@ -31,12 +31,12 @@ public record WorkflowAccessSnapshot(
                 .findFirst()
                 .orElse(null);
         var tasks = currentNode == null ? List.<PersistedWorkflowTaskAccess>of()
-                : currentNode.task()
+                : currentNode.tasks().stream()
                 .filter(task -> task.status() == WorkflowTaskStatus.PENDING)
-                .map(task -> List.of(new PersistedWorkflowTaskAccess(
+                .map(task -> new PersistedWorkflowTaskAccess(
                         task.id(), task.nodeId(), task.assigneeId(), task.status(),
-                        task.opinion(), task.actedAt(), task.createdAt())))
-                .orElseGet(List::of);
+                        task.opinion(), task.actedAt(), task.createdAt()))
+                .toList();
         return new WorkflowAccessSnapshot(
                 Objects.requireNonNull(instance.id(), "instance.id"), instance.applicationId(),
                 instance.status(), instance.currentNodeId(),

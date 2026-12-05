@@ -67,9 +67,19 @@ class UserQueryIntegrationTests {
         assertThat(userMapper.findByUsername("missing-user")).isEmpty();
         assertThat(userMapper.findById(999_999L)).isEmpty();
         assertThat(departmentMapper.findById(999_999L)).isEmpty();
+        assertThat(departmentMapper.findByCode("MISSING_DEPARTMENT")).isEmpty();
         assertThat(departmentMapper.existsById(999_999L)).isFalse();
         assertThat(roleMapper.findById(999_999L)).isEmpty();
         assertThat(roleMapper.findByRoleKey("MISSING_ROLE")).isEmpty();
+    }
+
+    @Test
+    void findsFinanceDepartmentByItsStableCodeAndPreservesStatus() {
+        var finance = departmentMapper.findByCode("FINANCE").orElseThrow();
+
+        assertThat(finance.id()).isEqualTo(3L);
+        assertThat(finance.departmentCode()).isEqualTo("FINANCE");
+        assertThat(finance.status()).isEqualTo("ACTIVE");
     }
 
     @Test

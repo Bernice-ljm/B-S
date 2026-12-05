@@ -47,18 +47,30 @@ public final class WorkflowInstance {
         validateInvariants();
     }
 
-    public void approveCurrent(long actorId, long applicantId, String opinion, LocalDateTime occurredAt) {
+    public void approveCurrent(long actorId, long applicantId, String opinion,
+                               WorkflowTask nextTask, LocalDateTime occurredAt) {
         WorkflowNode current = currentNode();
         current.approve(actorId, applicantId, opinion, occurredAt);
+        if (current.status() == WorkflowNodeStatus.PENDING) {
+            if (nextTask != null) {
+                throw new InvalidWorkflowTransitionException("A partially decided node cannot activate the next task");
+            }
+            touch(occurredAt);
+            validateInvariants();
+            return;
+        }
         WorkflowNode next = nodes.stream()
                 .filter(node -> node.sequenceNo() > current.sequenceNo())
                 .filter(node -> node.status() == WorkflowNodeStatus.WAITING)
                 .findFirst()
                 .orElse(null);
         if (next == null) {
+            if (nextTask != null) {
+                throw new InvalidWorkflowTransitionException("A completed workflow has no next task");
+            }
             finish(WorkflowInstanceStatus.APPROVED, occurredAt);
         } else {
-            next.activate();
+            next.activate(nextTask);
             currentNodeId = next.id();
             touch(occurredAt);
         }
@@ -66,7 +78,13 @@ public final class WorkflowInstance {
     }
 
     public void rejectCurrent(long actorId, long applicantId, String opinion, LocalDateTime occurredAt) {
-        currentNode().reject(actorId, applicantId, opinion, occurredAt);
+        WorkflowNode current = currentNode();
+        current.reject(actorId, applicantId, opinion, occurredAt);
+        if (current.status() == WorkflowNodeStatus.PENDING) {
+            touch(occurredAt);
+            validateInvariants();
+            return;
+        }
         cancelUnfinished(occurredAt);
         finish(WorkflowInstanceStatus.REJECTED, occurredAt);
         validateInvariants();

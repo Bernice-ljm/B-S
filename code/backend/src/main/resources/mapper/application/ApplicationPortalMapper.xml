@@ -1,0 +1,151 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="edu.zju.approval.application.web.ApplicationPortalMapper">
+    <insert id="insertApplication" useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO applications (application_no, application_type, applicant_id, department_id,
+                                  title, remarks, total_amount_minor, template_version_id, status)
+        VALUES (#{applicationNo}, #{applicationType}, #{applicantId}, #{departmentId},
+                #{title}, #{remarks}, #{totalAmountMinor}, #{templateVersionId}, 'DRAFT')
+    </insert>
+    <insert id="insertProcurementDetails">
+        INSERT INTO procurement_details (application_id, reason, expected_date, budget_minor,
+                                         single_source, single_source_reason)
+        VALUES (#{applicationId}, #{reason}, #{expectedDate}, #{budgetMinor},
+                #{singleSource}, #{singleSourceReason})
+    </insert>
+    <insert id="insertProcurementItem">
+        INSERT INTO procurement_items (procurement_id, item_name, specification, quantity, unit,
+                                       unit_price_minor, line_total_minor, sequence_no)
+        VALUES (#{applicationId}, #{item.itemName}, #{item.specification}, #{item.quantity}, #{item.unit},
+                #{item.unitPriceMinor}, #{item.lineTotalMinor}, #{item.sequenceNo})
+    </insert>
+    <insert id="insertProcurementQuote" useGeneratedKeys="true" keyProperty="quote.id">
+        INSERT INTO procurement_quotes (procurement_id, supplier_name, quote_total_minor, quoted_at,
+                                        is_selected, selection_reason, purchase_url)
+        VALUES (#{applicationId}, #{quote.supplierName}, #{quote.quoteTotalMinor}, #{quote.quotedAt},
+                #{quote.selected}, #{quote.selectionReason}, #{quote.purchaseUrl})
+    </insert>
+    <update id="setChosenQuote">
+        UPDATE procurement_details SET chosen_quote_id = #{quoteId}
+        WHERE application_id = #{applicationId} AND chosen_quote_id IS NULL
+    </update>
+    <insert id="insertCustomFieldValue">
+        INSERT INTO application_field_values
+            (application_id, template_version_id, template_field_id, value_text)
+        VALUES (#{applicationId}, #{templateVersionId}, #{fieldId}, #{value})
+    </insert>
+
+    <select id="countMine" resultType="long">
+        SELECT COUNT(*) FROM applications WHERE applicant_id = #{applicantId}
+    </select>
+    <select id="findMine" resultType="edu.zju.approval.application.web.ApplicationSummary">
+        SELECT a.id, a.application_no, a.application_type, a.title, a.total_amount_minor, a.status,
+               n.node_name AS current_node_name, a.submitted_at, a.created_at
+        FROM applications a
+        LEFT JOIN workflow_instances i ON i.application_id = a.id
+        LEFT JOIN workflow_instance_nodes n ON n.id = i.current_node_id AND n.instance_id = i.id
+        WHERE a.applicant_id = #{applicantId}
+        ORDER BY a.created_at DESC, a.id DESC LIMIT #{limit} OFFSET #{offset}
+    </select>
+    <select id="findDetailHeader" resultType="edu.zju.approval.application.web.ApplicationDetailHeader">
+        SELECT a.id, a.application_no, a.application_type, a.applicant_id, a.title, a.remarks,
+               a.total_amount_minor, a.template_version_id, a.status, a.row_version,
+               u.full_name AS applicant_name, d.name AS department_name,
+               a.submitted_at, a.created_at, i.status AS workflow_status
+        FROM applications a
+        JOIN users u ON u.id = a.applicant_id
+        JOIN departments d ON d.id = a.department_id
+        LEFT JOIN workflow_instances i ON i.application_id = a.id
+        WHERE a.id = #{applicationId}
+    </select>
+    <select id="isParticipant" resultType="boolean">
+        SELECT EXISTS(
+            SELECT 1 FROM applications a
+            WHERE a.id = #{applicationId} AND (
+                a.applicant_id = #{userId} OR EXISTS(
+                    SELECT 1 FROM workflow_instances i
+                    JOIN workflow_instance_nodes n ON n.instance_id = i.id
+                    JOIN workflow_node_assignees wa ON wa.node_id = n.id
+                    WHERE i.application_id = a.id AND wa.assignee_id = #{userId}
+                )
+            )
+        )
+    </select>
+    <select id="findProcurementDetail" resultType="edu.zju.approval.application.web.ProcurementDetailRow">
+        SELECT reason, expected_date, budget_minor, single_source, single_source_reason
+        FROM procurement_details WHERE application_id = #{applicationId}
+    </select>
+    <select id="findProcurementItems" resultType="edu.zju.approval.application.web.ProcurementView$Item">
+        SELECT item_name, specification, CAST(quantity AS CHAR) AS quantity, unit,
+               unit_price_minor, line_total_minor
+        FROM procurement_items WHERE procurement_id = #{applicationId}
+        ORDER BY sequence_no, id
+    </select>
+    <select id="findProcurementQuotes" resultType="edu.zju.approval.application.web.ProcurementView$Quote">
+        SELECT supplier_name, quote_total_minor, quoted_at, is_selected AS selected,
+               selection_reason, purchase_url
+        FROM procurement_quotes WHERE procurement_id = #{applicationId}
+        ORDER BY quoted_at, id
+    </select>
+    <select id="findCustomFields" resultType="edu.zju.approval.application.web.CustomFieldRow">
+        SELECT f.id AS field_id, f.field_key, f.label, f.data_type, f.required, f.sequence_no, v.value_text
+        FROM applications a
+        JOIN template_fields f ON f.template_version_id = a.template_version_id
+        LEFT JOIN application_field_values v ON v.application_id = a.id AND v.template_field_id = f.id
+        WHERE a.id = #{applicationId} AND a.application_type = 'CUSTOM'
+        ORDER BY f.sequence_no, f.id
+    </select>
+    <select id="findProgress" resultType="edu.zju.approval.application.web.WorkflowProgressItem">
+        SELECT n.id AS node_id, n.sequence_no, n.node_name, n.status,
+               t.assignee_id, u.full_name AS assignee_name, t.id AS task_id, t.status AS task_status,
+               t.opinion, t.acted_at
+        FROM workflow_instances i
+        JOIN workflow_instance_nodes n ON n.instance_id = i.id
+        LEFT JOIN workflow_node_assignees wa ON wa.node_id = n.id AND wa.assignee_sequence_no = 1
+        LEFT JOIN users u ON u.id = wa.assignee_id
+        LEFT JOIN workflow_node_tasks t ON t.node_id = n.id
+        WHERE i.application_id = #{applicationId}
+        ORDER BY n.sequence_no, n.id
+    </select>
+    <select id="findHistory" resultType="edu.zju.approval.application.web.ApprovalHistoryItem">
+        SELECT l.id, l.action, u.full_name AS actor_name, n.node_name, l.opinion,
+               l.result_status, l.created_at
+        FROM approval_logs l
+        JOIN users u ON u.id = l.actor_id
+        LEFT JOIN workflow_instance_nodes n ON n.id = l.node_id
+        WHERE l.application_id = #{applicationId}
+        ORDER BY l.created_at, l.id
+    </select>
+
+    <select id="findPublishedTemplates" resultType="edu.zju.approval.application.web.PublishedTemplateHeaderRow">
+        SELECT v.id AS template_version_id, t.name AS template_name, v.version_no
+        FROM workflow_template_versions v
+        JOIN workflow_templates t ON t.id = v.template_id
+        WHERE t.status = 'PUBLISHED' AND v.status = 'PUBLISHED'
+          AND (v.department_scope = 'ALL_DEPARTMENTS' OR EXISTS(
+              SELECT 1 FROM workflow_template_version_departments vd
+              WHERE vd.template_version_id = v.id AND vd.department_id = #{departmentId}
+          ))
+        ORDER BY t.name, v.version_no DESC
+    </select>
+    <select id="findPublishedTemplate" resultType="edu.zju.approval.application.web.PublishedTemplateHeaderRow">
+        SELECT v.id AS template_version_id, t.name AS template_name, v.version_no
+        FROM workflow_template_versions v
+        JOIN workflow_templates t ON t.id = v.template_id
+        WHERE v.id = #{templateVersionId} AND t.status = 'PUBLISHED' AND v.status = 'PUBLISHED'
+          AND (v.department_scope = 'ALL_DEPARTMENTS' OR EXISTS(
+              SELECT 1 FROM workflow_template_version_departments vd
+              WHERE vd.template_version_id = v.id AND vd.department_id = #{departmentId}
+          ))
+    </select>
+    <select id="findPublishedTemplateFields" resultType="edu.zju.approval.application.web.PublishedTemplateView$Field">
+        SELECT id, field_key, label, data_type, required, sequence_no
+        FROM template_fields WHERE template_version_id = #{templateVersionId}
+        ORDER BY sequence_no, id
+    </select>
+    <select id="findTemplateFieldsForCreate" resultType="edu.zju.approval.application.web.PublishedTemplateView$Field">
+        SELECT id, field_key, label, data_type, required, sequence_no
+        FROM template_fields WHERE template_version_id = #{templateVersionId}
+        ORDER BY sequence_no, id
+    </select>
+</mapper>

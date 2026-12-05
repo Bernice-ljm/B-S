@@ -24,12 +24,12 @@ class WorkflowInstanceTests {
         assertThat(instance.nodes()).extracting(WorkflowNode::status)
                 .containsExactly(WorkflowNodeStatus.PENDING, WorkflowNodeStatus.WAITING);
 
-        instance.approveCurrent(101L, 999L, "ok", CREATED.plusMinutes(1));
+        instance.approveCurrent(101L, 999L, "ok", taskForNode(12L, 2L, 202L), CREATED.plusMinutes(1));
         assertThat(instance.nodes()).extracting(WorkflowNode::status)
                 .containsExactly(WorkflowNodeStatus.APPROVED, WorkflowNodeStatus.PENDING);
         assertThat(instance.currentNodeId()).isEqualTo(2L);
 
-        instance.approveCurrent(202L, 999L, "ok", CREATED.plusMinutes(2));
+        instance.approveCurrent(202L, 999L, "ok", null, CREATED.plusMinutes(2));
         assertThat(instance.status()).isEqualTo(WorkflowInstanceStatus.APPROVED);
         assertThat(instance.currentNodeId()).isNull();
         assertThat(instance.completedAt()).isEqualTo(CREATED.plusMinutes(2));
@@ -42,7 +42,7 @@ class WorkflowInstanceTests {
                 .approve(202L, 999L, "early", CREATED.plusMinutes(1)))
                 .isInstanceOf(InvalidWorkflowTransitionException.class);
 
-        instance.approveCurrent(101L, 999L, "ok", CREATED.plusMinutes(1));
+        instance.approveCurrent(101L, 999L, "ok", taskForNode(12L, 2L, 202L), CREATED.plusMinutes(1));
         assertThatThrownBy(() -> instance.nodes().get(0)
                 .approve(101L, 999L, "again", CREATED.plusMinutes(2)))
                 .isInstanceOf(InvalidWorkflowTransitionException.class);
@@ -51,9 +51,9 @@ class WorkflowInstanceTests {
     @Test
     void onlySnapshotAssigneeMayApproveAndApplicantCannotSelfApprove() {
         WorkflowInstance instance = instance(101L, 202L);
-        assertThatThrownBy(() -> instance.approveCurrent(777L, 999L, "no", CREATED.plusMinutes(1)))
+        assertThatThrownBy(() -> instance.approveCurrent(777L, 999L, "no", null, CREATED.plusMinutes(1)))
                 .isInstanceOf(InvalidWorkflowTransitionException.class);
-        assertThatThrownBy(() -> instance.approveCurrent(101L, 101L, "self", CREATED.plusMinutes(1)))
+        assertThatThrownBy(() -> instance.approveCurrent(101L, 101L, "self", null, CREATED.plusMinutes(1)))
                 .isInstanceOf(InvalidWorkflowTransitionException.class);
         assertThat(instance.nodes().get(0).task()).isPresent().get()
                 .extracting(WorkflowTask::assigneeId).isEqualTo(101L);
@@ -116,12 +116,29 @@ class WorkflowInstanceTests {
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("states must agree");
 
-        WorkflowTask waitingTask = task(12L, 202L, WorkflowTaskStatus.PENDING, null);
-        WorkflowNode waiting = node(2L, 2, WorkflowNodeStatus.WAITING, waitingTask, null);
+        WorkflowNode waiting = node(2L, 2, WorkflowNodeStatus.WAITING, null, null);
         assertThatThrownBy(() -> new WorkflowInstance(1L, 50L, null, "PROCUREMENT_V1",
                 WorkflowInstanceStatus.APPROVED, null, 0, CREATED, CREATED, CREATED, List.of(waiting)))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("unfinished node");
+    }
+
+    @Test
+    void activationAtomicallyAddsTheNewTaskAndRejectsWrongOrDuplicateTasks() {
+        WorkflowNode waiting = node(2L, 2, WorkflowNodeStatus.WAITING, null, null);
+        WorkflowTask wrongNode = taskForNode(12L, 3L, 202L);
+        assertThatThrownBy(() -> waiting.activate(wrongNode))
+                .isInstanceOf(InvalidWorkflowTransitionException.class);
+        assertThat(waiting.status()).isEqualTo(WorkflowNodeStatus.WAITING);
+        assertThat(waiting.tasks()).isEmpty();
+
+        WorkflowTask task = taskForNode(12L, 2L, 202L);
+        waiting.activate(task);
+        assertThat(waiting.status()).isEqualTo(WorkflowNodeStatus.PENDING);
+        assertThat(waiting.tasks()).containsExactly(task);
+        assertThatThrownBy(() -> waiting.activate(taskForNode(13L, 2L, 202L)))
+                .isInstanceOf(InvalidWorkflowTransitionException.class);
+        assertThat(waiting.tasks()).containsExactly(task);
     }
 
     @Test
@@ -134,14 +151,76 @@ class WorkflowInstanceTests {
         assertThat(log.workflowInstanceId(node)).isEqualTo(1L);
     }
 
+    @Test
+    void allNodeWaitsForEveryApprovalBeforeAdvancing() {
+        WorkflowInstance instance = multiTaskInstance(ApprovalMode.ALL);
+
+        instance.approveCurrent(101L, 999L, "first", null, CREATED.plusMinutes(1));
+        assertThat(instance.status()).isEqualTo(WorkflowInstanceStatus.PENDING);
+        assertThat(instance.currentNodeId()).isEqualTo(1L);
+        assertThat(instance.nodes().getFirst().status()).isEqualTo(WorkflowNodeStatus.PENDING);
+
+        instance.approveCurrent(102L, 999L, "second", null, CREATED.plusMinutes(2));
+        assertThat(instance.status()).isEqualTo(WorkflowInstanceStatus.APPROVED);
+        assertThat(instance.nodes().getFirst().status()).isEqualTo(WorkflowNodeStatus.APPROVED);
+    }
+
+    @Test
+    void anyOneNodeWaitsAfterPartialRejectionAndRejectsOnlyWhenExhausted() {
+        WorkflowInstance instance = multiTaskInstance(ApprovalMode.ANY_ONE);
+
+        instance.rejectCurrent(101L, 999L, "first no", CREATED.plusMinutes(1));
+        assertThat(instance.status()).isEqualTo(WorkflowInstanceStatus.PENDING);
+        assertThat(instance.currentNodeId()).isEqualTo(1L);
+
+        instance.rejectCurrent(102L, 999L, "second no", CREATED.plusMinutes(2));
+        assertThat(instance.status()).isEqualTo(WorkflowInstanceStatus.REJECTED);
+        assertThat(instance.currentNodeId()).isNull();
+    }
+
+    @Test
+    void anyOneApprovalCancelsRemainingPendingTasks() {
+        WorkflowInstance instance = multiTaskInstance(ApprovalMode.ANY_ONE);
+
+        instance.approveCurrent(101L, 999L, "yes", null, CREATED.plusMinutes(1));
+
+        assertThat(instance.status()).isEqualTo(WorkflowInstanceStatus.APPROVED);
+        assertThat(instance.nodes().getFirst().tasks()).extracting(WorkflowTask::status)
+                .containsExactly(WorkflowTaskStatus.APPROVED, WorkflowTaskStatus.CANCELLED);
+    }
+
+    @Test
+    void transferChangesOnlyCurrentAssignmentAndTransferMetadata() {
+        WorkflowTask task = new WorkflowTask(11L, 1L, 91L, 101L, 101L,
+                WorkflowTaskStatus.PENDING, null, null, null, CREATED, CREATED);
+
+        task.transferTo(202L, CREATED.plusMinutes(1));
+
+        assertThat(task.assigneeSnapshotId()).isEqualTo(91L);
+        assertThat(task.initialAssigneeId()).isEqualTo(101L);
+        assertThat(task.createdAt()).isEqualTo(CREATED);
+        assertThat(task.assigneeId()).isEqualTo(202L);
+        assertThat(task.transferredFromId()).isEqualTo(101L);
+        assertThat(task.updatedAt()).isEqualTo(CREATED.plusMinutes(1));
+    }
+
     private WorkflowInstance instance(long firstAssignee, long secondAssignee) {
         WorkflowTask firstTask = task(11L, firstAssignee, WorkflowTaskStatus.PENDING, null);
-        WorkflowTask secondTask = task(12L, secondAssignee, WorkflowTaskStatus.PENDING, null);
         return new WorkflowInstance(1L, 50L, null, "PROCUREMENT_V1",
                 WorkflowInstanceStatus.PENDING, 1L, 0, CREATED, CREATED, null,
                 List.of(
                         node(1L, 1, WorkflowNodeStatus.PENDING, firstTask, null),
-                        node(2L, 2, WorkflowNodeStatus.WAITING, secondTask, null)));
+                        node(2L, 2, WorkflowNodeStatus.WAITING, null, null)));
+    }
+
+    private WorkflowInstance multiTaskInstance(ApprovalMode mode) {
+        var tasks = List.of(
+                task(11L, 101L, WorkflowTaskStatus.PENDING, null),
+                task(12L, 102L, WorkflowTaskStatus.PENDING, null));
+        var node = new WorkflowNode(1L, 1L, 1, "Multi", mode, true,
+                "{}", WorkflowNodeStatus.PENDING, tasks, null, CREATED);
+        return new WorkflowInstance(1L, 50L, null, "PROCUREMENT_V1",
+                WorkflowInstanceStatus.PENDING, 1L, 0, CREATED, CREATED, null, List.of(node));
     }
 
     private WorkflowNode node(Long id, int sequence, WorkflowNodeStatus status,
@@ -152,5 +231,10 @@ class WorkflowInstanceTests {
 
     private WorkflowTask task(Long id, long assignee, WorkflowTaskStatus status, LocalDateTime actedAt) {
         return new WorkflowTask(id, id - 10L, assignee, status, null, actedAt, CREATED);
+    }
+
+    private WorkflowTask taskForNode(Long id, Long nodeId, long assignee) {
+        return new WorkflowTask(id, nodeId, id + 100, assignee, assignee,
+                WorkflowTaskStatus.PENDING, null, null, null, CREATED, CREATED);
     }
 }

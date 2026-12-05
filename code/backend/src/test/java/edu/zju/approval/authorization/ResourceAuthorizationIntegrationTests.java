@@ -231,24 +231,44 @@ class ResourceAuthorizationIntegrationTests {
             long instanceId, long applicationId, long nodeId, String approvalMode) {
         jdbcTemplate.update("""
                 INSERT INTO workflow_instances (
-                    id, application_id, fixed_workflow_version_key, current_node_id, status)
-                VALUES (?, ?, 'AUTHORIZATION_TEST_V1', NULL, 'PENDING')
+                    id, application_id, fixed_workflow_version_key, definition_snapshot,
+                    definition_snapshot_hash, definition_snapshot_state,
+                    current_node_id, status)
+                VALUES (?, ?, 'AUTHORIZATION_TEST_V1', JSON_OBJECT('schemaVersion', 1),
+                    CONCAT('sha256:', REPEAT('a', 64)), 'READY', NULL, 'PENDING')
                 """, instanceId, applicationId);
         jdbcTemplate.update("""
                 INSERT INTO workflow_instance_nodes (
                     id, instance_id, sequence_no, node_name, approval_mode,
-                    condition_result_snapshot, rule_snapshot, status)
-                VALUES (?, ?, 1, 'Authorization test', ?, TRUE, JSON_OBJECT(), 'PENDING')
+                    condition_result_snapshot, rule_snapshot, node_definition_hash,
+                    rule_snapshot_state, status)
+                VALUES (?, ?, 1, 'Authorization test', ?, TRUE,
+                    JSON_OBJECT('schemaVersion', 1, 'nodeDefinitionHash',
+                        CONCAT('sha256:', REPEAT('b', 64))),
+                    CONCAT('sha256:', REPEAT('b', 64)), 'READY', 'PENDING')
                 """, nodeId, instanceId, approvalMode);
         jdbcTemplate.update(
                 "UPDATE workflow_instances SET current_node_id = ? WHERE id = ?", nodeId, instanceId);
     }
 
     private void insertTask(long taskId, long nodeId, long assigneeId, String status) {
+        long snapshotId = taskId + 100_000L;
+        Integer sequenceNo = jdbcTemplate.queryForObject(
+                "SELECT COALESCE(MAX(assignee_sequence_no), 0) + 1 FROM workflow_node_assignees WHERE node_id = ?",
+                Integer.class,
+                nodeId);
         jdbcTemplate.update("""
-                INSERT INTO workflow_node_tasks (id, node_id, assignee_id, status, acted_at)
-                VALUES (?, ?, ?, ?, CASE WHEN ? = 'PENDING' THEN NULL ELSE CURRENT_TIMESTAMP(3) END)
-                """, taskId, nodeId, assigneeId, status, status);
+                INSERT INTO workflow_node_assignees (
+                    id, node_id, assignee_id, assignee_sequence_no, resolution_type)
+                VALUES (?, ?, ?, ?, 'DIRECT_USER')
+                """, snapshotId, nodeId, assigneeId, sequenceNo);
+        jdbcTemplate.update("""
+                INSERT INTO workflow_node_tasks (
+                    id, node_id, assignee_snapshot_id, initial_assignee_id,
+                    assignee_id, status, acted_at)
+                VALUES (?, ?, ?, ?, ?, ?,
+                    CASE WHEN ? = 'PENDING' THEN NULL ELSE CURRENT_TIMESTAMP(3) END)
+                """, taskId, nodeId, snapshotId, assigneeId, assigneeId, status, status);
     }
 
     private void insertNonCurrentPendingNode(
@@ -256,8 +276,12 @@ class ResourceAuthorizationIntegrationTests {
         jdbcTemplate.update("""
                 INSERT INTO workflow_instance_nodes (
                     id, instance_id, sequence_no, node_name, approval_mode,
-                    condition_result_snapshot, rule_snapshot, status)
-                VALUES (?, ?, 2, 'Non-current test node', 'SINGLE', TRUE, JSON_OBJECT(), 'PENDING')
+                    condition_result_snapshot, rule_snapshot, node_definition_hash,
+                    rule_snapshot_state, status)
+                VALUES (?, ?, 2, 'Non-current test node', 'SINGLE', TRUE,
+                    JSON_OBJECT('schemaVersion', 1, 'nodeDefinitionHash',
+                        CONCAT('sha256:', REPEAT('c', 64))),
+                    CONCAT('sha256:', REPEAT('c', 64)), 'READY', 'PENDING')
                 """, nodeId, instanceId);
         insertTask(taskId, nodeId, assigneeId, "PENDING");
     }
@@ -265,9 +289,12 @@ class ResourceAuthorizationIntegrationTests {
     private void insertTerminalWorkflow(long instanceId, long applicationId) {
         jdbcTemplate.update("""
                 INSERT INTO workflow_instances (
-                    id, application_id, fixed_workflow_version_key, current_node_id,
+                    id, application_id, fixed_workflow_version_key, definition_snapshot,
+                    definition_snapshot_hash, definition_snapshot_state, current_node_id,
                     status, completed_at)
-                VALUES (?, ?, 'AUTHORIZATION_TEST_V1', NULL, 'APPROVED', CURRENT_TIMESTAMP(3))
+                VALUES (?, ?, 'AUTHORIZATION_TEST_V1', JSON_OBJECT('schemaVersion', 1),
+                    CONCAT('sha256:', REPEAT('d', 64)), 'READY', NULL,
+                    'APPROVED', CURRENT_TIMESTAMP(3))
                 """, instanceId, applicationId);
     }
 

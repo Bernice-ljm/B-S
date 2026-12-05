@@ -1,0 +1,152 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="edu.zju.approval.workflow.write.WorkflowWriteMapper">
+    <select id="findTaskRelation" resultType="edu.zju.approval.workflow.write.WorkflowTaskRelation">
+        SELECT i.application_id, i.id AS instance_id, n.id AS node_id, t.id AS task_id
+        FROM workflow_node_tasks t
+        JOIN workflow_instance_nodes n ON n.id = t.node_id
+        JOIN workflow_instances i ON i.id = n.instance_id
+        WHERE t.id = #{taskId}
+    </select>
+    <select id="lockApplication" resultType="edu.zju.approval.workflow.write.LockedApplication">
+        SELECT id, application_no, application_type, applicant_id, department_id, status,
+               template_version_id, source_application_id, row_version, submitted_at
+        FROM applications WHERE id = #{applicationId} FOR UPDATE
+    </select>
+    <select id="lockWorkflowInstanceByApplicationId" resultType="edu.zju.approval.workflow.write.LockedWorkflowInstance">
+        SELECT id, application_id, template_version_id, fixed_workflow_version_key,
+               CAST(definition_snapshot AS CHAR) AS definition_snapshot, definition_snapshot_hash,
+               definition_snapshot_state, current_node_id, status, row_version, completed_at
+        FROM workflow_instances WHERE application_id = #{applicationId} ORDER BY id ASC FOR UPDATE
+    </select>
+    <select id="lockNodesByInstanceId" resultType="edu.zju.approval.workflow.write.LockedWorkflowNode">
+        SELECT id, instance_id, sequence_no, node_name, approval_mode,
+               condition_result_snapshot, CAST(rule_snapshot AS CHAR) AS rule_snapshot,
+               node_definition_hash, rule_snapshot_state, status, acted_at
+        FROM workflow_instance_nodes WHERE instance_id = #{instanceId}
+        ORDER BY sequence_no ASC, id ASC FOR UPDATE
+    </select>
+    <insert id="insertWorkflowInstance" parameterType="edu.zju.approval.workflow.write.CreateWorkflowInstanceCommand"
+            useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO workflow_instances (
+            application_id, template_version_id, fixed_workflow_version_key,
+            definition_snapshot, definition_snapshot_hash, definition_snapshot_state, status
+        ) VALUES (
+            #{applicationId}, #{templateVersionId}, #{fixedWorkflowVersionKey},
+            CAST(#{definitionSnapshot} AS JSON), #{definitionSnapshotHash},
+            #{definitionSnapshotState}, #{status}
+        )
+    </insert>
+    <insert id="insertWorkflowNode" parameterType="edu.zju.approval.workflow.write.CreateWorkflowNodeCommand"
+            useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO workflow_instance_nodes (
+            instance_id, sequence_no, node_name, approval_mode, condition_result_snapshot,
+            rule_snapshot, node_definition_hash, rule_snapshot_state, status
+        ) VALUES (
+            #{instanceId}, #{sequenceNo}, #{nodeName}, #{approvalMode}, #{conditionResultSnapshot},
+            CAST(#{ruleSnapshot} AS JSON), #{nodeDefinitionHash}, #{ruleSnapshotState}, #{status}
+        )
+    </insert>
+    <insert id="insertAssigneeSnapshot" parameterType="edu.zju.approval.workflow.write.CreateAssigneeSnapshotCommand"
+            useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO workflow_node_assignees (
+            node_id, assignee_id, assignee_sequence_no, resolution_type, source_assignment_id
+        ) VALUES (
+            #{nodeId}, #{assigneeId}, #{assigneeSequenceNo}, #{resolutionType}, #{sourceAssignmentId}
+        )
+    </insert>
+    <insert id="insertApprovalLog" parameterType="edu.zju.approval.workflow.write.CreateApprovalLogCommand">
+        INSERT INTO approval_logs (
+            application_id, instance_id, relationship_state, node_id, task_id,
+            idempotency_record_id, actor_id, action, opinion,
+            from_assignee_id, to_assignee_id, result_status, request_key, created_at
+        ) VALUES (
+            #{applicationId}, #{instanceId}, 'READY', #{nodeId}, #{taskId},
+            #{idempotencyRecordId}, #{actorId}, #{action},
+            #{opinion}, #{fromAssigneeId}, #{toAssigneeId}, #{resultStatus}, #{requestKey}, #{createdAt}
+        )
+    </insert>
+    <select id="lockAssigneeSnapshotsByNodeId" resultType="edu.zju.approval.workflow.write.LockedWorkflowAssigneeSnapshot">
+        SELECT id, node_id, assignee_id, assignee_sequence_no, resolution_type,
+               source_assignment_id, created_at
+        FROM workflow_node_assignees WHERE node_id = #{nodeId}
+        ORDER BY assignee_sequence_no ASC, id ASC FOR UPDATE
+    </select>
+    <select id="lockTasksByNodeId" resultType="edu.zju.approval.workflow.write.LockedWorkflowTask">
+        SELECT id, node_id, assignee_snapshot_id, initial_assignee_id, assignee_id,
+               status, opinion, acted_at, transferred_from_id, created_at, updated_at
+        FROM workflow_node_tasks WHERE node_id = #{nodeId} ORDER BY id ASC FOR UPDATE
+    </select>
+    <select id="lockIdempotencyRecord" resultType="edu.zju.approval.workflow.write.LockedIdempotencyRecord">
+        SELECT id, actor_id, operation, idempotency_key, resource_id, draft_version,
+               request_hash, status, CAST(saved_result AS CHAR) AS saved_result, created_at, completed_at
+        FROM idempotency_records
+        WHERE actor_id = #{actorId} AND operation = #{operation} AND idempotency_key = #{idempotencyKey}
+    </select>
+    <update id="updateApplicationStatus">
+        UPDATE applications SET status = #{targetStatus},
+            submitted_at = COALESCE(submitted_at, #{submittedAt}), row_version = row_version + 1,
+            updated_at = #{occurredAt}
+        WHERE id = #{id} AND status = #{expectedStatus} AND row_version = #{expectedRowVersion}
+    </update>
+    <update id="updateWorkflowInstance">
+        UPDATE workflow_instances SET status = #{targetStatus}, current_node_id = #{currentNodeId},
+            completed_at = #{completedAt}, row_version = row_version + 1, updated_at = #{occurredAt}
+        WHERE id = #{id} AND status = #{expectedStatus} AND row_version = #{expectedRowVersion}
+    </update>
+    <update id="updateNodeStatus">
+        UPDATE workflow_instance_nodes SET status = #{targetStatus}, acted_at = #{actedAt}
+        WHERE id = #{id} AND instance_id = #{instanceId} AND status = #{expectedStatus}
+    </update>
+    <update id="updateTaskStatus">
+        UPDATE workflow_node_tasks SET status = #{targetStatus}, opinion = #{opinion},
+            acted_at = #{actedAt}, updated_at = #{actedAt}
+        WHERE id = #{id} AND node_id = #{nodeId} AND assignee_id = #{actorId}
+          AND status = #{expectedStatus}
+    </update>
+    <insert id="insertTask" parameterType="edu.zju.approval.workflow.write.CreateWorkflowTaskCommand"
+            useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO workflow_node_tasks (
+            node_id, assignee_snapshot_id, initial_assignee_id, assignee_id, status
+        ) VALUES (#{nodeId}, #{snapshotId}, #{initialAssigneeId}, #{assigneeId}, 'PENDING')
+    </insert>
+    <insert id="insertIdempotencyRecord"
+            parameterType="edu.zju.approval.workflow.write.CreateIdempotencyRecordCommand"
+            useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO idempotency_records (
+            actor_id, operation, idempotency_key, resource_id, draft_version, request_hash, status
+        ) VALUES (
+            #{actorId}, #{operation}, #{idempotencyKey}, #{resourceId}, #{draftVersion}, #{requestHash}, 'PROCESSING'
+        )
+        ON DUPLICATE KEY UPDATE id = LAST_INSERT_ID(id)
+    </insert>
+    <update id="completeIdempotencyRecord">
+        UPDATE idempotency_records SET status = 'SUCCEEDED', saved_result = CAST(#{savedResult} AS JSON),
+            completed_at = #{completedAt}
+        WHERE id = #{id} AND status = 'PROCESSING'
+    </update>
+    <select id="countPendingTasks" resultType="long">
+        SELECT COUNT(*)
+        FROM workflow_node_tasks t
+        JOIN workflow_instance_nodes n ON n.id = t.node_id
+        JOIN workflow_instances i ON i.id = n.instance_id
+        JOIN applications a ON a.id = i.application_id
+        WHERE t.assignee_id = #{assigneeId} AND t.status = 'PENDING'
+          AND n.status = 'PENDING' AND i.status = 'PENDING'
+          AND a.status = 'IN_APPROVAL' AND i.current_node_id = n.id
+    </select>
+    <select id="findPendingTasks" resultType="edu.zju.approval.workflow.write.PendingWorkflowTask">
+        SELECT t.id AS task_id, n.id AS node_id, i.id AS instance_id, a.id AS application_id,
+               a.application_no, a.application_type, a.title, n.node_name, n.sequence_no,
+               a.submitted_at, t.created_at
+        FROM workflow_node_tasks t
+        JOIN workflow_instance_nodes n ON n.id = t.node_id
+        JOIN workflow_instances i ON i.id = n.instance_id
+        JOIN applications a ON a.id = i.application_id
+        WHERE t.assignee_id = #{assigneeId} AND t.status = 'PENDING'
+          AND n.status = 'PENDING' AND i.status = 'PENDING'
+          AND a.status = 'IN_APPROVAL' AND i.current_node_id = n.id
+        ORDER BY t.created_at ASC, t.id ASC
+        LIMIT #{limit} OFFSET #{offset}
+    </select>
+</mapper>
