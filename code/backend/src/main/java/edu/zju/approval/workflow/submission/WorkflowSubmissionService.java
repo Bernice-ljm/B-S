@@ -20,6 +20,8 @@ import edu.zju.approval.workflow.write.CreateWorkflowTaskCommand;
 import edu.zju.approval.workflow.write.LockedApplication;
 import edu.zju.approval.workflow.write.LockedIdempotencyRecord;
 import edu.zju.approval.workflow.write.WorkflowWriteMapper;
+import edu.zju.approval.notification.NotificationPublisher;
+import edu.zju.approval.notification.NotificationType;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
@@ -48,6 +50,7 @@ public class WorkflowSubmissionService {
     private final WorkflowSnapshotCodec snapshotCodec;
     private final ObjectMapper resultMapper;
     private final Clock clock;
+    private final NotificationPublisher notifications;
 
     @Autowired
     public WorkflowSubmissionService(WorkflowWriteMapper mapper,
@@ -55,16 +58,28 @@ public class WorkflowSubmissionService {
                                      SubmissionDraftValidator draftValidator,
                                      WorkflowSubmissionPlanBuilder planBuilder,
                                      WorkflowSnapshotCodec snapshotCodec,
-                                     ObjectMapper objectMapper) {
-        this(mapper, draftRepository, draftValidator, planBuilder, snapshotCodec, objectMapper, Clock.systemUTC());
+                                     ObjectMapper objectMapper, NotificationPublisher notifications) {
+        this(mapper, draftRepository, draftValidator, planBuilder, snapshotCodec, objectMapper,
+                Clock.systemUTC(), notifications);
     }
 
-    WorkflowSubmissionService(WorkflowWriteMapper mapper,
+    public WorkflowSubmissionService(WorkflowWriteMapper mapper,
                               ApplicationDraftRepository draftRepository,
                               SubmissionDraftValidator draftValidator,
                               WorkflowSubmissionPlanBuilder planBuilder,
                               WorkflowSnapshotCodec snapshotCodec,
                               ObjectMapper objectMapper, Clock clock) {
+        this(mapper, draftRepository, draftValidator, planBuilder, snapshotCodec, objectMapper,
+                clock, NotificationPublisher.noop());
+    }
+
+    public WorkflowSubmissionService(WorkflowWriteMapper mapper,
+                              ApplicationDraftRepository draftRepository,
+                              SubmissionDraftValidator draftValidator,
+                              WorkflowSubmissionPlanBuilder planBuilder,
+                              WorkflowSnapshotCodec snapshotCodec,
+                              ObjectMapper objectMapper, Clock clock,
+                              NotificationPublisher notifications) {
         this.mapper = Objects.requireNonNull(mapper, "mapper");
         this.draftRepository = Objects.requireNonNull(draftRepository, "draftRepository");
         this.draftValidator = Objects.requireNonNull(draftValidator, "draftValidator");
@@ -73,6 +88,7 @@ public class WorkflowSubmissionService {
         this.resultMapper = Objects.requireNonNull(objectMapper, "objectMapper").copy()
                 .enable(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES);
         this.clock = Objects.requireNonNull(clock, "clock");
+        this.notifications = Objects.requireNonNull(notifications, "notifications");
     }
 
     @Transactional
@@ -145,6 +161,7 @@ public class WorkflowSubmissionService {
                         plannedNode.approver().userId());
                 requireOne(mapper.insertTask(task), "first workflow task");
                 requireGenerated(task.getId(), "first workflow task");
+                notifications.taskAssigned(plannedNode.approver().userId(), command.applicationId(), task.getId());
                 currentNodeId = node.getId();
                 currentTaskId = task.getId();
             }
@@ -164,6 +181,8 @@ public class WorkflowSubmissionService {
         requireOne(mapper.insertApprovalLog(new CreateApprovalLogCommand(command.applicationId(), instance.getId(), currentNodeId,
                 currentTaskId, idempotency.getId(), actorId, ApprovalAction.SUBMIT, null, null, null,
                 ApplicationStatus.IN_APPROVAL, command.idempotencyKey(), databaseTime)), "submission log");
+        notifications.applicationEvent(actorId, command.applicationId(), NotificationType.APPLICATION_SUBMITTED,
+                command.idempotencyKey());
         requireOne(mapper.completeIdempotencyRecord(idempotency.getId(), writeResult(result), databaseTime),
                 "idempotency completion");
         return result;

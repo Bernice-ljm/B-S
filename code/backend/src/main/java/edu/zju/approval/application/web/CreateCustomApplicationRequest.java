@@ -15,5 +15,6 @@ public record CreateCustomApplicationRequest(
         @Positive long templateVersionId,
         @PositiveOrZero long totalAmountMinor,
         @NotNull List<@Valid FieldValue> fields) {
-    public record FieldValue(@Positive long fieldId, @Size(max = 10000) String value) { }
+    public record FieldValue(@Positive long fieldId, @Size(max = 10000) String value,
+                             @Size(max = 20) List<@Positive Long> attachmentIds) { }
 }

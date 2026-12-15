@@ -67,6 +67,9 @@ class WorkflowTaskActionIntegrationTests {
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM approval_logs WHERE task_id=? AND action='APPROVE'",
                 Integer.class, submitted.currentTaskId())).isEqualTo(1);
         assertThat(actions.pending(6L, 0, 20).items()).extracting("taskId").contains(first.nextTaskId());
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM notifications WHERE recipient_id=6 "
+                + "AND application_id=? AND notification_type='TASK_ASSIGNED'", Integer.class,
+                submitted.applicationId())).isEqualTo(1);
         assertThat(actions.pending(3L, 0, 20).items()).extracting("taskId")
                 .doesNotContain(submitted.currentTaskId());
     }
@@ -88,6 +91,9 @@ class WorkflowTaskActionIntegrationTests {
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM workflow_node_tasks t JOIN workflow_instance_nodes n "
                 + "ON n.id=t.node_id WHERE n.instance_id=?", Integer.class, submitted.workflowInstanceId()))
                 .isEqualTo(2);
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM notifications WHERE recipient_id=2 "
+                + "AND application_id=? AND notification_type='APPLICATION_APPROVED'", Integer.class,
+                submitted.applicationId())).isEqualTo(1);
     }
 
     @Test
@@ -103,6 +109,9 @@ class WorkflowTaskActionIntegrationTests {
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM workflow_node_tasks t JOIN workflow_instance_nodes n "
                 + "ON n.id=t.node_id WHERE n.instance_id=?", Integer.class, submitted.workflowInstanceId()))
                 .isEqualTo(1);
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM notifications WHERE recipient_id=2 "
+                + "AND application_id=? AND notification_type='APPLICATION_REJECTED'", Integer.class,
+                submitted.applicationId())).isEqualTo(1);
     }
 
     @Test

@@ -21,4 +21,5 @@ public interface ApplicationAccessMapper {
             @Param("nodeId") long nodeId);
 
     List<Long> findBoundApplicationIdsByAttachmentId(@Param("attachmentId") long attachmentId);
+    boolean isWorkflowParticipant(@Param("applicationId") long applicationId, @Param("userId") long userId);
 }

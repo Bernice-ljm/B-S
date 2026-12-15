@@ -1,0 +1,12 @@
+<script setup lang="ts">
+import { ElButton,ElCard,ElForm,ElFormItem,ElInput,ElMessage,ElOption,ElSelect } from 'element-plus'
+import { onMounted,reactive,ref } from 'vue'
+import { register,registrationOptions } from '@/api/auth'
+import type { DepartmentSummary,UserSession } from '@/api/types'
+import { readableHttpError } from '@/api/http'
+const departments=ref<DepartmentSummary[]>([]),busy=ref(false),result=ref<UserSession|null>(null)
+const form=reactive({username:'',fullName:'',email:'',password:'',confirmPassword:'',requestedDepartmentId:undefined as number|undefined})
+onMounted(async()=>{try{departments.value=await registrationOptions()}catch(e){ElMessage.error(readableHttpError(e))}})
+async function submit(){if(!form.username||!form.fullName||!form.email||!form.password||!form.requestedDepartmentId)return ElMessage.warning('请完整填写注册信息');if(form.password!==form.confirmPassword)return ElMessage.warning('两次输入的密码不一致');busy.value=true;try{result.value=await register({username:form.username,fullName:form.fullName,email:form.email,password:form.password,requestedDepartmentId:form.requestedDepartmentId})}catch(e){ElMessage.error(readableHttpError(e))}finally{busy.value=false}}
+</script>
+<template><div class="login-page"><el-card class="login-card" v-if="!result"><p class="eyebrow">企业审批系统</p><h1>注册账号</h1><p class="muted">提交后账号进入待确认状态，部门意向需管理员后续处理。</p><el-form label-position="top" @submit.prevent="submit"><el-form-item label="用户名"><el-input v-model="form.username" /></el-form-item><el-form-item label="姓名"><el-input v-model="form.fullName" /></el-form-item><el-form-item label="邮箱"><el-input v-model="form.email" /></el-form-item><el-form-item label="申请部门"><el-select v-model="form.requestedDepartmentId" class="full-button"><el-option v-for="d in departments" :key="d.id" :label="d.name" :value="d.id" /></el-select></el-form-item><el-form-item label="密码"><el-input v-model="form.password" type="password" show-password /></el-form-item><el-form-item label="确认密码"><el-input v-model="form.confirmPassword" type="password" show-password /></el-form-item><el-button type="primary" native-type="submit" :loading="busy" class="full-button">提交注册</el-button></el-form><p class="muted"><router-link to="/login">返回登录</router-link></p></el-card><el-card class="login-card" v-else><p class="eyebrow">PENDING_CONFIRMATION</p><h1>注册已提交</h1><p class="muted">账号正在等待管理员确认，当前不能发起申请。你可以登录查看处理状态。</p><router-link to="/login"><el-button type="primary" class="full-button">前往登录</el-button></router-link></el-card></div></template>

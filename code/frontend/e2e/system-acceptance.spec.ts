@@ -71,11 +71,62 @@ async function approveCurrent(page: Page, action: '通过' | '驳回', opinion: 
 
 test.beforeEach(() => expect(password.length).toBeGreaterThanOrEqual(12))
 
+test('administrator approves a pending identity through the management UI', async ({ page }) => {
+  const suffix=Date.now(),username=`admin.review.${suffix}`
+  await page.goto('/register')
+  await page.getByLabel('用户名').fill(username)
+  await page.getByLabel('姓名').fill('管理审核验收用户')
+  await page.getByLabel('邮箱').fill(`${username}@example.test`)
+  await page.getByLabel('申请部门').click({force:true});await page.locator('.el-select-dropdown__item').first().click()
+  await page.getByLabel('密码',{exact:true}).fill(password);await page.getByLabel('确认密码').fill(password)
+  await page.getByRole('button',{name:'提交注册'}).click();await expect(page.getByText('注册已提交')).toBeVisible()
+  await page.getByRole('button',{name:'前往登录'}).click()
+  await page.getByLabel('用户名').fill('admin.demo');await page.getByLabel('密码').fill(password);await page.getByRole('button',{name:'登录'}).click()
+  await page.getByRole('link',{name:'身份审核'}).click();await expect(page).toHaveURL(/\/admin\/identity-reviews$/)
+  await page.getByPlaceholder('用户名、姓名或邮箱').fill(username);await page.getByRole('button',{name:'查询'}).click()
+  await expect(page.getByText(username)).toBeVisible();await page.getByRole('button',{name:'详情'}).click()
+  await page.getByPlaceholder('审核原因（拒绝时必填）').fill('浏览器管理员审核通过');await page.getByRole('button',{name:'批准'}).click()
+  await expect(page.getByText('已批准',{exact:true})).toBeVisible();await logout(page)
+  await login(page,username);await expect(page.getByRole('link',{name:'我的申请'})).toBeVisible()
+})
+
+test('registration creates a restricted pending account with editable profile', async ({ page }) => {
+  test.setTimeout(45_000)
+  const suffix=Date.now();const username=`pending.${suffix}`;const email=`pending.${suffix}@example.test`
+  await page.goto('/register')
+  await expect(page.getByLabel('申请部门')).toBeVisible()
+  await page.getByLabel('用户名').fill(username)
+  await page.getByLabel('姓名').fill('待确认用户')
+  await page.getByLabel('邮箱').fill(email)
+  await page.getByLabel('申请部门').click({force:true});await page.locator('.el-select-dropdown__item').first().click()
+  await page.getByLabel('密码', { exact: true }).fill('Pending-Password-1')
+  await page.getByLabel('确认密码').fill('Pending-Password-1')
+  await page.getByRole('button',{name:'提交注册'}).click()
+  await expect(page.getByText('PENDING_CONFIRMATION')).toBeVisible()
+  await expect(page.getByText('注册已提交')).toBeVisible()
+  const registrationTamperStatus=await page.evaluate(async()=>{
+    const token=decodeURIComponent(document.cookie.split('; ').find(v=>v.startsWith('XSRF-TOKEN='))?.split('=')[1]||'')
+    return (await fetch('/api/auth/register',{method:'POST',credentials:'include',headers:{'Content-Type':'application/json','X-XSRF-TOKEN':token},body:JSON.stringify({username:`elevate.${Date.now()}`,fullName:'Elevate',email:`elevate.${Date.now()}@example.test`,password:'Pending-Password-1',requestedDepartmentId:1,status:'ACTIVE'})})).status
+  })
+  expect(registrationTamperStatus).toBe(422)
+  await page.getByRole('button',{name:'前往登录'}).click()
+  await page.getByLabel('用户名').fill(username);await page.getByLabel('密码').fill('Pending-Password-1')
+  await page.getByRole('button',{name:'登录'}).click();await expect(page).toHaveURL(/\/profile$/)
+  await expect(page.getByText('账号正在等待管理员确认')).toBeVisible()
+  await expect(page.getByText('待确认用户')).toBeVisible()
+  const profileTamperStatus=await page.evaluate(async()=>{const token=decodeURIComponent(document.cookie.split('; ').find(v=>v.startsWith('XSRF-TOKEN='))?.split('=')[1]||'');return (await fetch('/api/auth/me',{method:'PATCH',credentials:'include',headers:{'Content-Type':'application/json','X-XSRF-TOKEN':token},body:JSON.stringify({status:'ACTIVE'})})).status})
+  expect(profileTamperStatus).toBe(422)
+  await page.goto('/applications');await expect(page).toHaveURL(/\/profile$/)
+  await page.getByLabel('姓名').fill('待确认用户已修改');await page.getByRole('button',{name:'保存'}).click()
+  await expect(page.getByText('个人资料已保存')).toBeVisible();await expect(page).toHaveURL(/\/profile$/)
+})
+
 test('protected routes, CSRF, procurement approval and rejection', async ({ page, context }) => {
   await page.goto('/tasks')
   await expect(page).toHaveURL(/\/login\?redirect=/)
 
   await login(page, 'employee.rd')
+  await page.goto('/profile');await page.getByLabel('姓名').fill('研发员工 E2E');await page.getByRole('button',{name:'保存'}).click();await expect(page.getByText('个人资料已保存')).toBeVisible();await page.goto('/applications')
   await assertSecureCookies(page)
   const csrfStatus = await page.evaluate(async () => (await fetch('/api/applications/procurement', {
     method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}', credentials: 'include',

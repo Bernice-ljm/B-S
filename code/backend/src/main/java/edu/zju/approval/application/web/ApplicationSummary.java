@@ -7,5 +7,5 @@ import java.time.LocalDateTime;
 
 public record ApplicationSummary(long id, String applicationNo, ApplicationType applicationType,
                                  String title, Long totalAmountMinor, ApplicationStatus status,
-                                 String currentNodeName, LocalDateTime submittedAt,
-                                 LocalDateTime createdAt) { }
+                                 int rowVersion, String currentNodeName, LocalDateTime submittedAt,
+                                 LocalDateTime createdAt, LocalDateTime completedAt) { }

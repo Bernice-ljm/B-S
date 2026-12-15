@@ -3,6 +3,7 @@ package edu.zju.approval.authorization;
 import edu.zju.approval.workflow.runtime.WorkflowInstanceStatus;
 import edu.zju.approval.workflow.runtime.WorkflowNodeStatus;
 import edu.zju.approval.workflow.runtime.WorkflowTaskStatus;
+import edu.zju.approval.auth.CurrentUser;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -26,16 +27,20 @@ public class ApplicationAccessContextLoader {
             var workflow = mapper.findWorkflowByApplicationId(applicationId)
                     .map(this::toWorkflowAccess)
                     .orElse(null);
-            return ApplicationAccessContext.withoutExplicitGrant(application, workflow);
+            var relationship = CurrentUser.get()
+                    .filter(user -> mapper.isWorkflowParticipant(applicationId, user.userId()))
+                    .map(user -> ApplicationAccessRelationship.EXPLICIT_READ_GRANT)
+                    .orElse(ApplicationAccessRelationship.NONE);
+            return new ApplicationAccessContext(application, workflow, relationship);
         });
     }
 
-    public Optional<AttachmentAccessContext> loadAttachment(long attachmentId) {
-        List<Long> owners = mapper.findBoundApplicationIdsByAttachmentId(attachmentId);
-        if (owners.size() != 1) {
-            return Optional.empty();
-        }
-        return loadApplication(owners.getFirst()).map(AttachmentAccessContext::new);
+    public List<AttachmentAccessContext> loadAttachmentContexts(long attachmentId) {
+        return mapper.findBoundApplicationIdsByAttachmentId(attachmentId).stream()
+                .map(this::loadApplication)
+                .flatMap(Optional::stream)
+                .map(AttachmentAccessContext::new)
+                .toList();
     }
 
     private WorkflowAccessSnapshot toWorkflowAccess(PersistedWorkflowAccess row) {

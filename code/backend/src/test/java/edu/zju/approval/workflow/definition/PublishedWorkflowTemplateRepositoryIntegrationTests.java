@@ -55,7 +55,7 @@ class PublishedWorkflowTemplateRepositoryIntegrationTests {
     void readsAndAdaptsCompletePublishedVersionInFourStableQueries() {
         assertThat(jdbc.queryForObject("SELECT VERSION()", String.class)).startsWith("8.4.13");
         assertThat(jdbc.queryForObject("SELECT version FROM flyway_schema_history "
-                + "WHERE success = TRUE ORDER BY installed_rank DESC LIMIT 1", String.class)).isEqualTo("7");
+                + "WHERE success = TRUE ORDER BY installed_rank DESC LIMIT 1", String.class)).isEqualTo("8");
         long template = nextId();
         long version = nextId();
         insertTemplate(template, "PUBLISHED");

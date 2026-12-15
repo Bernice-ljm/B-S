@@ -16,4 +16,18 @@
     <select id="existsById" resultType="boolean">
         SELECT EXISTS(SELECT 1 FROM departments WHERE id = #{id})
     </select>
+
+    <select id="findActiveForRegistration" resultType="edu.zju.approval.organization.DepartmentRecord">
+        SELECT id, department_code, name, parent_id, status, created_at, updated_at
+        FROM departments
+        WHERE status = 'ACTIVE'
+        ORDER BY name, id
+    </select>
+
+    <select id="findActiveByIdForUpdate" resultType="edu.zju.approval.organization.DepartmentRecord">
+        SELECT id, department_code, name, parent_id, status, created_at, updated_at
+        FROM departments
+        WHERE id = #{id} AND status = 'ACTIVE'
+        FOR UPDATE
+    </select>
 </mapper>

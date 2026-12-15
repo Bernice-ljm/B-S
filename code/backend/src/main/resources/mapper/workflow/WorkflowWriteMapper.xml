@@ -104,6 +104,11 @@
         WHERE id = #{id} AND node_id = #{nodeId} AND assignee_id = #{actorId}
           AND status = #{expectedStatus}
     </update>
+    <update id="cancelTask">
+        UPDATE workflow_node_tasks
+        SET status = 'CANCELLED', opinion = NULL, acted_at = #{actedAt}, updated_at = #{actedAt}
+        WHERE id = #{id} AND node_id = #{nodeId} AND status = 'PENDING'
+    </update>
     <insert id="insertTask" parameterType="edu.zju.approval.workflow.write.CreateWorkflowTaskCommand"
             useGeneratedKeys="true" keyProperty="id">
         INSERT INTO workflow_node_tasks (
@@ -131,22 +136,92 @@
         JOIN workflow_instance_nodes n ON n.id = t.node_id
         JOIN workflow_instances i ON i.id = n.instance_id
         JOIN applications a ON a.id = i.application_id
+        JOIN users u ON u.id = a.applicant_id
         WHERE t.assignee_id = #{assigneeId} AND t.status = 'PENDING'
           AND n.status = 'PENDING' AND i.status = 'PENDING'
           AND a.status = 'IN_APPROVAL' AND i.current_node_id = n.id
+        <if test="applicationType != null">AND a.application_type = #{applicationType}</if>
+        <if test="applicantKeyword != null">
+            AND (u.full_name LIKE CONCAT('%', #{applicantKeyword}, '%')
+                 OR u.username LIKE CONCAT('%', #{applicantKeyword}, '%'))
+        </if>
+        <if test="keyword != null">
+            AND (a.application_no LIKE CONCAT('%', #{keyword}, '%')
+                 OR a.title LIKE CONCAT('%', #{keyword}, '%'))
+        </if>
+        <if test="createdFrom != null">
+            AND t.created_at &gt;= #{createdFrom} AND t.created_at &lt; #{createdTo}
+        </if>
     </select>
     <select id="findPendingTasks" resultType="edu.zju.approval.workflow.write.PendingWorkflowTask">
         SELECT t.id AS task_id, n.id AS node_id, i.id AS instance_id, a.id AS application_id,
-               a.application_no, a.application_type, a.title, n.node_name, n.sequence_no,
-               a.submitted_at, t.created_at
+               a.application_no, a.application_type, a.title,
+               a.applicant_id, u.full_name AS applicant_name,
+               n.node_name, n.sequence_no, t.status AS task_status,
+               a.submitted_at, t.created_at AS task_created_at
         FROM workflow_node_tasks t
         JOIN workflow_instance_nodes n ON n.id = t.node_id
         JOIN workflow_instances i ON i.id = n.instance_id
         JOIN applications a ON a.id = i.application_id
+        JOIN users u ON u.id = a.applicant_id
         WHERE t.assignee_id = #{assigneeId} AND t.status = 'PENDING'
           AND n.status = 'PENDING' AND i.status = 'PENDING'
           AND a.status = 'IN_APPROVAL' AND i.current_node_id = n.id
-        ORDER BY t.created_at ASC, t.id ASC
+        <if test="applicationType != null">AND a.application_type = #{applicationType}</if>
+        <if test="applicantKeyword != null">
+            AND (u.full_name LIKE CONCAT('%', #{applicantKeyword}, '%')
+                 OR u.username LIKE CONCAT('%', #{applicantKeyword}, '%'))
+        </if>
+        <if test="keyword != null">
+            AND (a.application_no LIKE CONCAT('%', #{keyword}, '%')
+                 OR a.title LIKE CONCAT('%', #{keyword}, '%'))
+        </if>
+        <if test="createdFrom != null">
+            AND t.created_at &gt;= #{createdFrom} AND t.created_at &lt; #{createdTo}
+        </if>
+        ORDER BY t.created_at DESC, t.id DESC
+        LIMIT #{limit} OFFSET #{offset}
+    </select>
+    <select id="countHandledTasks" resultType="long">
+        SELECT COUNT(*)
+        FROM workflow_node_tasks t
+        JOIN workflow_instance_nodes n ON n.id = t.node_id
+        JOIN workflow_instances i ON i.id = n.instance_id
+        JOIN applications a ON a.id = i.application_id
+        WHERE t.assignee_id = #{actorId} AND t.status IN ('APPROVED','REJECTED')
+          AND t.acted_at IS NOT NULL
+        <if test="applicationType != null">AND a.application_type = #{applicationType}</if>
+        <if test="result != null">AND t.status = #{result}</if>
+        <if test="keyword != null">
+            AND (a.application_no LIKE CONCAT('%', #{keyword}, '%')
+                 OR a.title LIKE CONCAT('%', #{keyword}, '%'))
+        </if>
+        <if test="actedFrom != null">
+            AND t.acted_at &gt;= #{actedFrom} AND t.acted_at &lt; #{actedTo}
+        </if>
+    </select>
+    <select id="findHandledTasks" resultType="edu.zju.approval.workflow.write.HandledWorkflowTask">
+        SELECT t.id AS task_id, n.id AS node_id, i.id AS instance_id, a.id AS application_id,
+               a.application_no, a.application_type, a.title,
+               a.applicant_id, u.full_name AS applicant_name,
+               n.node_name, n.sequence_no, t.status AS task_status, t.acted_at
+        FROM workflow_node_tasks t
+        JOIN workflow_instance_nodes n ON n.id = t.node_id
+        JOIN workflow_instances i ON i.id = n.instance_id
+        JOIN applications a ON a.id = i.application_id
+        JOIN users u ON u.id = a.applicant_id
+        WHERE t.assignee_id = #{actorId} AND t.status IN ('APPROVED','REJECTED')
+          AND t.acted_at IS NOT NULL
+        <if test="applicationType != null">AND a.application_type = #{applicationType}</if>
+        <if test="result != null">AND t.status = #{result}</if>
+        <if test="keyword != null">
+            AND (a.application_no LIKE CONCAT('%', #{keyword}, '%')
+                 OR a.title LIKE CONCAT('%', #{keyword}, '%'))
+        </if>
+        <if test="actedFrom != null">
+            AND t.acted_at &gt;= #{actedFrom} AND t.acted_at &lt; #{actedTo}
+        </if>
+        ORDER BY t.acted_at DESC, t.id DESC
         LIMIT #{limit} OFFSET #{offset}
     </select>
 </mapper>

@@ -4,4 +4,4 @@ import edu.zju.approval.application.domain.ApplicationStatus;
 import edu.zju.approval.application.domain.ApplicationType;
 
 public record CreatedApplication(long id, String applicationNo, ApplicationType applicationType,
-                                 ApplicationStatus status, int rowVersion) { }
+                                 ApplicationStatus status, int rowVersion, Long totalAmountMinor) { }

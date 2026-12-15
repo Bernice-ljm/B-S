@@ -10,6 +10,8 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.format.annotation.DateTimeFormat;
+import java.time.LocalDate;
 
 @RestController
 @RequestMapping("/api/workflow/tasks")
@@ -23,8 +25,26 @@ public class WorkflowTaskController {
 
     @GetMapping("/pending")
     PendingTaskPage pending(@RequestParam(defaultValue = "0") int page,
-                            @RequestParam(defaultValue = "20") int size) {
-        return service.pending(CurrentUser.get().orElseThrow().userId(), page, size);
+                            @RequestParam(defaultValue = "20") int size,
+                            @RequestParam(required = false) String applicationType,
+                            @RequestParam(required = false) String applicant,
+                            @RequestParam(required = false) String keyword,
+                            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate createdFrom,
+                            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate createdTo) {
+        return service.pending(CurrentUser.get().orElseThrow().userId(), page, size,
+                applicationType, applicant, keyword, createdFrom, createdTo);
+    }
+
+    @GetMapping("/completed")
+    HandledTaskPage completed(@RequestParam(defaultValue = "0") int page,
+                              @RequestParam(defaultValue = "20") int size,
+                              @RequestParam(required = false) String applicationType,
+                              @RequestParam(required = false) String result,
+                              @RequestParam(required = false) String keyword,
+                              @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate actedFrom,
+                              @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate actedTo) {
+        return service.completed(CurrentUser.get().orElseThrow().userId(), page, size,
+                applicationType, result, keyword, actedFrom, actedTo);
     }
 
     @PostMapping("/{taskId}/actions")

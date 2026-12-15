@@ -3,9 +3,11 @@
 <mapper namespace="edu.zju.approval.application.web.ApplicationPortalMapper">
     <insert id="insertApplication" useGeneratedKeys="true" keyProperty="id">
         INSERT INTO applications (application_no, application_type, applicant_id, department_id,
-                                  title, remarks, total_amount_minor, template_version_id, status)
+                                  title, remarks, total_amount_minor, template_version_id,
+                                  source_application_id, status)
         VALUES (#{applicationNo}, #{applicationType}, #{applicantId}, #{departmentId},
-                #{title}, #{remarks}, #{totalAmountMinor}, #{templateVersionId}, 'DRAFT')
+                #{title}, #{remarks}, #{totalAmountMinor}, #{templateVersionId},
+                #{sourceApplicationId}, 'DRAFT')
     </insert>
     <insert id="insertProcurementDetails">
         INSERT INTO procurement_details (application_id, reason, expected_date, budget_minor,
@@ -34,22 +36,170 @@
             (application_id, template_version_id, template_field_id, value_text)
         VALUES (#{applicationId}, #{templateVersionId}, #{fieldId}, #{value})
     </insert>
+    <insert id="insertTravelDetails">
+        INSERT INTO travel_details (application_id, purpose, origin, destination, start_at, end_at,
+                                    budget_minor, duration_days, transport_mode, transport_mode_note)
+        VALUES (#{applicationId}, #{purpose}, #{origin}, #{destination}, #{startAt}, #{endAt},
+                #{budgetMinor}, #{durationDays}, #{transportMode}, #{transportModeNote})
+    </insert>
+    <insert id="insertTravelCompanion">
+        INSERT INTO travel_companions (travel_application_id, sequence_no, companion_type,
+                                       companion_user_id, companion_name)
+        VALUES (#{applicationId}, #{companion.sequenceNo}, #{companion.companionType},
+                #{companion.companionUserId}, #{companion.companionName})
+    </insert>
+    <insert id="insertReimbursementDetails">
+        INSERT INTO reimbursement_details (application_id, source_application_id, explanation,
+                                           budget_policy_snapshot, over_budget_reason)
+        VALUES (#{applicationId}, #{sourceApplicationId}, #{explanation}, #{budgetPolicy}, #{overBudgetReason})
+    </insert>
+    <insert id="insertExpenseItem" useGeneratedKeys="true" keyProperty="expense.id">
+        INSERT INTO expense_items (reimbursement_id, expense_type, incurred_at, amount_minor,
+                                   purpose, no_receipt_exception, exception_reason, sequence_no)
+        VALUES (#{applicationId}, #{expense.expenseType}, #{expense.incurredAt}, #{expense.amountMinor},
+                #{expense.purpose}, #{expense.noReceiptException}, #{expense.exceptionReason},
+                #{expense.sequenceNo})
+    </insert>
+
+    <update id="updateDraftHeader">
+        UPDATE applications
+        SET title = #{title}, remarks = #{remarks}, total_amount_minor = #{totalAmountMinor},
+            row_version = row_version + 1
+        WHERE id = #{id} AND status = 'DRAFT' AND row_version = #{expectedVersion}
+    </update>
+    <update id="updateReimbursementDraftHeader">
+        UPDATE applications
+        SET title = #{title}, remarks = #{remarks}, total_amount_minor = #{totalAmountMinor},
+            source_application_id = #{sourceApplicationId}, row_version = row_version + 1
+        WHERE id = #{id} AND status = 'DRAFT' AND row_version = #{expectedVersion}
+    </update>
+    <update id="updateProcurementDetails">
+        UPDATE procurement_details
+        SET reason = #{reason}, expected_date = #{expectedDate}, budget_minor = #{budgetMinor},
+            single_source = #{singleSource}, single_source_reason = #{singleSourceReason}
+        WHERE application_id = #{applicationId}
+    </update>
+    <update id="updateTravelDetails">
+        UPDATE travel_details
+        SET purpose = #{purpose}, origin = #{origin}, destination = #{destination},
+            start_at = #{startAt}, end_at = #{endAt}, budget_minor = #{budgetMinor},
+            duration_days = #{durationDays}, transport_mode = #{transportMode},
+            transport_mode_note = #{transportModeNote}
+        WHERE application_id = #{applicationId}
+    </update>
+    <update id="updateReimbursementDetails">
+        UPDATE reimbursement_details
+        SET source_application_id = #{sourceApplicationId}, explanation = #{explanation},
+            over_budget_reason = #{overBudgetReason}
+        WHERE application_id = #{applicationId}
+    </update>
+    <update id="clearChosenQuote">
+        UPDATE procurement_details SET chosen_quote_id = NULL WHERE application_id = #{applicationId}
+    </update>
+    <delete id="deleteProcurementItems">DELETE FROM procurement_items WHERE procurement_id = #{applicationId}</delete>
+    <delete id="deleteProcurementQuotes">DELETE FROM procurement_quotes WHERE procurement_id = #{applicationId}</delete>
+    <delete id="deleteProcurementDetails">DELETE FROM procurement_details WHERE application_id = #{applicationId}</delete>
+    <delete id="deleteCustomFieldValues">DELETE FROM application_field_values WHERE application_id = #{applicationId}</delete>
+    <delete id="deleteTravelCompanions">DELETE FROM travel_companions WHERE travel_application_id = #{applicationId}</delete>
+    <delete id="deleteTravelDetails">DELETE FROM travel_details WHERE application_id = #{applicationId}</delete>
+    <delete id="deleteReimbursementReceipts">DELETE FROM item_receipts WHERE reimbursement_id = #{applicationId}</delete>
+    <delete id="deleteExpenseItems">DELETE FROM expense_items WHERE reimbursement_id = #{applicationId}</delete>
+    <delete id="deleteReimbursementDetails">DELETE FROM reimbursement_details WHERE application_id = #{applicationId}</delete>
+    <delete id="deleteDraft">
+        DELETE FROM applications WHERE id = #{id} AND status = 'DRAFT' AND row_version = #{expectedVersion}
+    </delete>
+    <insert id="copyTravelDetails">
+        INSERT INTO travel_details (application_id, purpose, origin, destination, start_at, end_at,
+                                    budget_minor, duration_days, transport_mode, transport_mode_note)
+        SELECT #{targetId}, purpose, origin, destination, start_at, end_at,
+               budget_minor, duration_days, transport_mode, transport_mode_note
+        FROM travel_details WHERE application_id = #{sourceId}
+    </insert>
+    <insert id="copyTravelCompanions">
+        INSERT INTO travel_companions (travel_application_id, sequence_no, companion_type,
+                                       companion_user_id, companion_name)
+        SELECT #{targetId}, sequence_no, companion_type, companion_user_id, companion_name
+        FROM travel_companions WHERE travel_application_id = #{sourceId}
+        ORDER BY sequence_no, id
+    </insert>
+    <insert id="copyReimbursementDetails">
+        INSERT INTO reimbursement_details (application_id, source_application_id, explanation,
+                                            budget_policy_snapshot, over_budget_reason)
+        SELECT #{targetId}, source_application_id, explanation, budget_policy_snapshot, over_budget_reason
+        FROM reimbursement_details WHERE application_id = #{sourceId}
+    </insert>
+    <insert id="copyExpenseItems">
+        INSERT INTO expense_items (reimbursement_id, expense_type, incurred_at, amount_minor,
+                                   purpose, no_receipt_exception, exception_reason, sequence_no)
+        SELECT #{targetId}, expense_type, incurred_at, amount_minor, purpose,
+               no_receipt_exception, exception_reason, sequence_no
+        FROM expense_items WHERE reimbursement_id = #{sourceId}
+        ORDER BY sequence_no, id
+    </insert>
 
     <select id="countMine" resultType="long">
-        SELECT COUNT(*) FROM applications WHERE applicant_id = #{applicantId}
+        SELECT COUNT(*) FROM applications a
+        WHERE a.applicant_id = #{applicantId}
+        <if test="status != null">AND a.status = #{status}</if>
+        <if test="applicationType != null">AND a.application_type = #{applicationType}</if>
+        <if test="keyword != null">
+            AND (a.application_no LIKE CONCAT('%', #{keyword}, '%')
+                 OR a.title LIKE CONCAT('%', #{keyword}, '%'))
+        </if>
+        <if test="submittedFrom != null">
+            AND a.submitted_at &gt;= #{submittedFrom} AND a.submitted_at &lt; #{submittedTo}
+        </if>
     </select>
     <select id="findMine" resultType="edu.zju.approval.application.web.ApplicationSummary">
         SELECT a.id, a.application_no, a.application_type, a.title, a.total_amount_minor, a.status,
-               n.node_name AS current_node_name, a.submitted_at, a.created_at
+               a.row_version,
+               n.node_name AS current_node_name, a.submitted_at, a.created_at, i.completed_at
         FROM applications a
         LEFT JOIN workflow_instances i ON i.application_id = a.id
         LEFT JOIN workflow_instance_nodes n ON n.id = i.current_node_id AND n.instance_id = i.id
         WHERE a.applicant_id = #{applicantId}
+        <if test="status != null">AND a.status = #{status}</if>
+        <if test="applicationType != null">AND a.application_type = #{applicationType}</if>
+        <if test="keyword != null">
+            AND (a.application_no LIKE CONCAT('%', #{keyword}, '%')
+                 OR a.title LIKE CONCAT('%', #{keyword}, '%'))
+        </if>
+        <if test="submittedFrom != null">
+            AND a.submitted_at &gt;= #{submittedFrom} AND a.submitted_at &lt; #{submittedTo}
+        </if>
         ORDER BY a.created_at DESC, a.id DESC LIMIT #{limit} OFFSET #{offset}
+    </select>
+    <select id="countCompleted" resultType="long">
+        SELECT COUNT(*) FROM applications a
+        WHERE a.applicant_id = #{applicantId}
+          AND a.status IN ('APPROVED', 'REJECTED', 'WITHDRAWN')
+        <if test="status != null">AND a.status = #{status}</if>
+        <if test="applicationType != null">AND a.application_type = #{applicationType}</if>
+        <if test="keyword != null">
+            AND (a.application_no LIKE CONCAT('%', #{keyword}, '%')
+                 OR a.title LIKE CONCAT('%', #{keyword}, '%'))
+        </if>
+    </select>
+    <select id="findCompleted" resultType="edu.zju.approval.application.web.ApplicationSummary">
+        SELECT a.id, a.application_no, a.application_type, a.title, a.total_amount_minor, a.status,
+               a.row_version,
+               NULL AS current_node_name, a.submitted_at, a.created_at, i.completed_at
+        FROM applications a
+        JOIN workflow_instances i ON i.application_id = a.id
+        WHERE a.applicant_id = #{applicantId}
+          AND a.status IN ('APPROVED', 'REJECTED', 'WITHDRAWN')
+        <if test="status != null">AND a.status = #{status}</if>
+        <if test="applicationType != null">AND a.application_type = #{applicationType}</if>
+        <if test="keyword != null">
+            AND (a.application_no LIKE CONCAT('%', #{keyword}, '%')
+                 OR a.title LIKE CONCAT('%', #{keyword}, '%'))
+        </if>
+        ORDER BY i.completed_at DESC, a.id DESC LIMIT #{limit} OFFSET #{offset}
     </select>
     <select id="findDetailHeader" resultType="edu.zju.approval.application.web.ApplicationDetailHeader">
         SELECT a.id, a.application_no, a.application_type, a.applicant_id, a.title, a.remarks,
-               a.total_amount_minor, a.template_version_id, a.status, a.row_version,
+               a.total_amount_minor, a.template_version_id, a.source_application_id,
+               a.status, a.row_version,
                u.full_name AS applicant_name, d.name AS department_name,
                a.submitted_at, a.created_at, i.status AS workflow_status
         FROM applications a
@@ -82,10 +232,84 @@
         ORDER BY sequence_no, id
     </select>
     <select id="findProcurementQuotes" resultType="edu.zju.approval.application.web.ProcurementView$Quote">
-        SELECT supplier_name, quote_total_minor, quoted_at, is_selected AS selected,
+        SELECT id, supplier_name, quote_total_minor, quoted_at, is_selected AS selected,
                selection_reason, purchase_url
         FROM procurement_quotes WHERE procurement_id = #{applicationId}
         ORDER BY quoted_at, id
+    </select>
+    <select id="findTravelDetail" resultType="edu.zju.approval.application.web.TravelDetailRow">
+        SELECT purpose, origin, destination, start_at, end_at, budget_minor, duration_days,
+               transport_mode, transport_mode_note
+        FROM travel_details WHERE application_id = #{applicationId}
+    </select>
+    <select id="findTravelCompanions" resultType="edu.zju.approval.application.web.TravelView$Companion">
+        SELECT id, sequence_no, companion_type, companion_user_id, companion_name
+        FROM travel_companions WHERE travel_application_id = #{applicationId}
+        ORDER BY sequence_no, id
+    </select>
+    <select id="findActiveTravelCompanion" resultType="edu.zju.approval.application.web.TravelCompanionOption">
+        SELECT id, username, full_name
+        FROM users WHERE id = #{userId} AND status = 'ACTIVE'
+    </select>
+    <select id="findTravelCompanionOptions" resultType="edu.zju.approval.application.web.TravelCompanionOption">
+        SELECT id, username, full_name
+        FROM users
+        WHERE status = 'ACTIVE' AND id &lt;&gt; #{actorId}
+        <if test="keyword != null">
+            AND (username LIKE CONCAT('%', #{keyword}, '%')
+                 OR full_name LIKE CONCAT('%', #{keyword}, '%'))
+        </if>
+        ORDER BY full_name, id
+        LIMIT #{limit}
+    </select>
+    <select id="findEligibleReimbursementSources" resultType="edu.zju.approval.application.web.ReimbursementSourceOption">
+        SELECT a.id, a.application_no, a.application_type, a.title, a.submitted_at AS approved_at,
+               CASE a.application_type
+                   WHEN 'PROCUREMENT' THEN pd.budget_minor
+                   WHEN 'TRAVEL' THEN td.budget_minor
+               END AS source_budget_minor
+        FROM applications a
+        LEFT JOIN procurement_details pd ON pd.application_id = a.id
+        LEFT JOIN travel_details td ON td.application_id = a.id
+        WHERE a.applicant_id = #{applicantId}
+          AND a.status = 'APPROVED'
+          AND a.application_type IN ('PROCUREMENT', 'TRAVEL')
+        ORDER BY a.submitted_at DESC, a.id DESC
+    </select>
+    <select id="findEligibleReimbursementSource" resultType="edu.zju.approval.application.web.ReimbursementSourceOption">
+        SELECT a.id, a.application_no, a.application_type, a.title, a.submitted_at AS approved_at,
+               CASE a.application_type
+                   WHEN 'PROCUREMENT' THEN pd.budget_minor
+                   WHEN 'TRAVEL' THEN td.budget_minor
+               END AS source_budget_minor
+        FROM applications a
+        LEFT JOIN procurement_details pd ON pd.application_id = a.id
+        LEFT JOIN travel_details td ON td.application_id = a.id
+        WHERE a.id = #{sourceId} AND a.applicant_id = #{applicantId}
+          AND a.status = 'APPROVED'
+          AND a.application_type IN ('PROCUREMENT', 'TRAVEL')
+    </select>
+    <select id="findReimbursementDetail" resultType="edu.zju.approval.application.draft.ReimbursementDetails">
+        SELECT application_id, source_application_id, explanation,
+               budget_policy_snapshot, over_budget_reason
+        FROM reimbursement_details WHERE application_id = #{applicationId}
+    </select>
+    <select id="findExpenseItems" resultType="edu.zju.approval.application.draft.ExpenseItem">
+        SELECT id, reimbursement_id, expense_type, incurred_at, amount_minor,
+               purpose, no_receipt_exception, exception_reason, sequence_no
+        FROM expense_items WHERE reimbursement_id = #{applicationId}
+        ORDER BY sequence_no, id
+    </select>
+    <select id="findReimbursementReceipts" resultType="edu.zju.approval.application.draft.ReimbursementReceipt">
+        SELECT r.expense_item_id, r.attachment_id, r.reimbursement_id, r.receipt_no,
+               a.uploader_id, a.original_name, a.mime_type, a.size_bytes, a.sha256,
+               a.created_at AS attachment_created_at, u.full_name AS uploader_name
+        FROM item_receipts r
+        JOIN expense_items e ON e.id = r.expense_item_id AND e.reimbursement_id = r.reimbursement_id
+        JOIN attachments a ON a.id = r.attachment_id
+        JOIN users u ON u.id = a.uploader_id
+        WHERE r.reimbursement_id = #{applicationId}
+        ORDER BY e.sequence_no, r.attachment_id
     </select>
     <select id="findCustomFields" resultType="edu.zju.approval.application.web.CustomFieldRow">
         SELECT f.id AS field_id, f.field_key, f.label, f.data_type, f.required, f.sequence_no, v.value_text
@@ -126,6 +350,15 @@
               SELECT 1 FROM workflow_template_version_departments vd
               WHERE vd.template_version_id = v.id AND vd.department_id = #{departmentId}
           ))
+          AND v.version_no = (
+              SELECT MAX(v2.version_no)
+              FROM workflow_template_versions v2
+              WHERE v2.template_id = t.id AND v2.status = 'PUBLISHED'
+                AND (v2.department_scope = 'ALL_DEPARTMENTS' OR EXISTS(
+                    SELECT 1 FROM workflow_template_version_departments vd2
+                    WHERE vd2.template_version_id = v2.id AND vd2.department_id = #{departmentId}
+                ))
+          )
         ORDER BY t.name, v.version_no DESC
     </select>
     <select id="findPublishedTemplate" resultType="edu.zju.approval.application.web.PublishedTemplateHeaderRow">
@@ -137,14 +370,25 @@
               SELECT 1 FROM workflow_template_version_departments vd
               WHERE vd.template_version_id = v.id AND vd.department_id = #{departmentId}
           ))
+          AND v.version_no = (
+              SELECT MAX(v2.version_no)
+              FROM workflow_template_versions v2
+              WHERE v2.template_id = t.id AND v2.status = 'PUBLISHED'
+                AND (v2.department_scope = 'ALL_DEPARTMENTS' OR EXISTS(
+                    SELECT 1 FROM workflow_template_version_departments vd2
+                    WHERE vd2.template_version_id = v2.id AND vd2.department_id = #{departmentId}
+                ))
+          )
     </select>
     <select id="findPublishedTemplateFields" resultType="edu.zju.approval.application.web.PublishedTemplateView$Field">
-        SELECT id, field_key, label, data_type, required, sequence_no
+        SELECT id, field_key, label, data_type, required,
+               CAST(validation_rule AS CHAR CHARACTER SET utf8mb4) AS validation_rule, sequence_no
         FROM template_fields WHERE template_version_id = #{templateVersionId}
         ORDER BY sequence_no, id
     </select>
     <select id="findTemplateFieldsForCreate" resultType="edu.zju.approval.application.web.PublishedTemplateView$Field">
-        SELECT id, field_key, label, data_type, required, sequence_no
+        SELECT id, field_key, label, data_type, required,
+               CAST(validation_rule AS CHAR CHARACTER SET utf8mb4) AS validation_rule, sequence_no
         FROM template_fields WHERE template_version_id = #{templateVersionId}
         ORDER BY sequence_no, id
     </select>

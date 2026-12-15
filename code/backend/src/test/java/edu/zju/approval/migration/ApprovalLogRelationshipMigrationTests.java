@@ -72,7 +72,7 @@ class ApprovalLogRelationshipMigrationTests {
     private Flyway flyway(String schema, String target) {
         var config = Flyway.configure().dataSource(databaseUrl(schema), username, password)
                 .locations("classpath:db/migration").validateMigrationNaming(true);
-        if (target != null) config.target(target);
+        config.target(target == null ? "8" : target);
         return config.load();
     }
     private Connection connect(String schema) throws SQLException { return DriverManager.getConnection(databaseUrl(schema), username, password); }

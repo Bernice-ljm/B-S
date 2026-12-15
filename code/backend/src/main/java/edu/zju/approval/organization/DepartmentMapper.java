@@ -4,6 +4,7 @@ import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
 
 import java.util.Optional;
+import java.util.List;
 
 @Mapper
 public interface DepartmentMapper {
@@ -13,4 +14,8 @@ public interface DepartmentMapper {
     Optional<DepartmentRecord> findByCode(@Param("departmentCode") String departmentCode);
 
     boolean existsById(@Param("id") long id);
+
+    List<DepartmentRecord> findActiveForRegistration();
+
+    Optional<DepartmentRecord> findActiveByIdForUpdate(@Param("id") long id);
 }

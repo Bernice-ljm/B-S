@@ -51,6 +51,8 @@ services:
       SPRING_MAIN_WEB_APPLICATION_TYPE: none
       APP_PERSISTENCE_ENABLED: "false"
       APP_MIGRATION_ONLY: "true"
+      SPRING_FLYWAY_LOCATIONS: "classpath:db/migration"
+      SPRING_FLYWAY_TARGET: "8"
     networks:
       - database
     logging: *default-logging

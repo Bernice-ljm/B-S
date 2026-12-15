@@ -121,8 +121,10 @@ class WorkflowSubmissionResilienceIntegrationTests {
                         + "(?, 'two', 1, 'piece', 500, 500, 2)", id, id);
         long quote = Math.multiplyExact(id, 10L);
         jdbc.update("INSERT INTO procurement_quotes (id, procurement_id, supplier_name, quote_total_minor, quoted_at, "
-                        + "is_selected, selection_reason) VALUES (?, ?, 'one', 1000, '2026-12-01', TRUE, 'best'), "
-                        + "(?, ?, 'two', 1100, '2026-12-01', FALSE, NULL)", quote, id, quote + 1, id);
+                        + "is_selected, selection_reason, purchase_url) VALUES "
+                        + "(?, ?, 'one', 1000, '2026-12-01', TRUE, 'best', 'https://example.test/one'), "
+                        + "(?, ?, 'two', 1100, '2026-12-01', FALSE, NULL, 'https://example.test/two')",
+                quote, id, quote + 1, id);
         jdbc.update("UPDATE procurement_details SET chosen_quote_id=? WHERE application_id=?", quote, id);
         return id;
     }

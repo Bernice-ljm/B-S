@@ -1,4 +1,7 @@
 spring:
+  jackson:
+    deserialization:
+      fail-on-unknown-properties: true
   application:
     name: enterprise-approval-backend
   datasource:
@@ -17,6 +20,7 @@ spring:
   flyway:
     enabled: true
     locations: classpath:db/migration
+    target: "8"
     encoding: UTF-8
     baseline-on-migrate: false
     clean-disabled: true
@@ -27,8 +31,8 @@ spring:
   servlet:
     multipart:
       enabled: true
-      max-file-size: ${UPLOAD_MAX_FILE_SIZE:20MB}
-      max-request-size: ${UPLOAD_MAX_REQUEST_SIZE:25MB}
+      max-file-size: ${UPLOAD_MAX_FILE_SIZE:10MB}
+      max-request-size: ${UPLOAD_MAX_REQUEST_SIZE:11MB}
 
 mybatis:
   mapper-locations: classpath*:mapper/*/*.xml
@@ -40,8 +44,11 @@ mybatis:
     default-statement-timeout: 30
 
 app:
+  admin-bootstrap:
+    enabled: false
   storage:
-    attachment-root: "${ATTACHMENT_STORAGE_PATH:./data/attachments}"
+    attachment-root: "${ATTACHMENT_STORAGE_PATH:${user.home}/.enterprise-approval/attachments}"
+    cleanup-batch-size: ${ATTACHMENT_CLEANUP_BATCH_SIZE:100}
 
 management:
   endpoints:

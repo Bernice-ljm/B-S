@@ -1,0 +1,10 @@
+<script setup lang="ts">
+import { ElAlert,ElButton,ElCard,ElDescriptions,ElDescriptionsItem,ElForm,ElFormItem,ElInput,ElMessage } from 'element-plus'
+import { onMounted,reactive,ref } from 'vue'
+import { authState,refreshProfile,updateProfile } from '@/api/auth'
+import { readableHttpError } from '@/api/http'
+const busy=ref(false),form=reactive({fullName:'',email:''});function reset(){form.fullName=authState.user?.fullName||'';form.email=authState.user?.email||''}
+onMounted(async()=>{try{await refreshProfile();reset()}catch(e){ElMessage.error(readableHttpError(e))}})
+async function save(){busy.value=true;try{await updateProfile({fullName:form.fullName,email:form.email});reset();ElMessage.success('个人资料已保存')}catch(e){ElMessage.error(readableHttpError(e))}finally{busy.value=false}}
+</script>
+<template><section v-if="authState.user"><div class="page-heading"><div><p class="eyebrow">账号与身份</p><h1>个人资料</h1></div></div><el-alert v-if="authState.user.status==='PENDING_CONFIRMATION'" title="账号正在等待管理员确认，当前仅可查看和修改个人资料，不能访问业务工作台。" type="warning" show-icon :closable="false" /><el-card class="section-card"><el-descriptions :column="2" border><el-descriptions-item label="用户名">{{authState.user.username}}</el-descriptions-item><el-descriptions-item label="状态">{{authState.user.status}}</el-descriptions-item><el-descriptions-item label="正式部门">{{authState.user.department?.name||'尚未分配'}}</el-descriptions-item><el-descriptions-item label="申请部门">{{authState.user.membershipRequest?.requestedDepartment.name||'无待处理申请'}}</el-descriptions-item><el-descriptions-item label="角色">{{authState.user.roleKeys.join('、')||'暂无'}}</el-descriptions-item></el-descriptions><el-form label-position="top" class="form-grid" @submit.prevent="save"><el-form-item label="姓名"><el-input v-model="form.fullName" /></el-form-item><el-form-item label="邮箱"><el-input v-model="form.email" /></el-form-item><div class="span-2 actions"><el-button @click="reset">取消</el-button><el-button type="primary" native-type="submit" :loading="busy">保存</el-button></div></el-form></el-card></section></template>

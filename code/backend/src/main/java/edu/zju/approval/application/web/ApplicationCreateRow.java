@@ -10,12 +10,21 @@ public final class ApplicationCreateRow {
     private final long departmentId;
     private final String title;
     private final String remarks;
-    private final long totalAmountMinor;
+    private final Long totalAmountMinor;
     private final Long templateVersionId;
+    private final Long sourceApplicationId;
 
     public ApplicationCreateRow(String applicationNo, ApplicationType applicationType,
                                 long applicantId, long departmentId, String title,
-                                String remarks, long totalAmountMinor, Long templateVersionId) {
+                                String remarks, Long totalAmountMinor, Long templateVersionId) {
+        this(applicationNo, applicationType, applicantId, departmentId, title, remarks,
+                totalAmountMinor, templateVersionId, null);
+    }
+
+    public ApplicationCreateRow(String applicationNo, ApplicationType applicationType,
+                                long applicantId, long departmentId, String title,
+                                String remarks, Long totalAmountMinor, Long templateVersionId,
+                                Long sourceApplicationId) {
         this.applicationNo = applicationNo;
         this.applicationType = applicationType;
         this.applicantId = applicantId;
@@ -24,6 +33,7 @@ public final class ApplicationCreateRow {
         this.remarks = remarks;
         this.totalAmountMinor = totalAmountMinor;
         this.templateVersionId = templateVersionId;
+        this.sourceApplicationId = sourceApplicationId;
     }
 
     public Long getId() { return id; }
@@ -33,6 +43,7 @@ public final class ApplicationCreateRow {
     public long getDepartmentId() { return departmentId; }
     public String getTitle() { return title; }
     public String getRemarks() { return remarks; }
-    public long getTotalAmountMinor() { return totalAmountMinor; }
+    public Long getTotalAmountMinor() { return totalAmountMinor; }
     public Long getTemplateVersionId() { return templateVersionId; }
+    public Long getSourceApplicationId() { return sourceApplicationId; }
 }

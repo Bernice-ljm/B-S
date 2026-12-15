@@ -2,7 +2,7 @@
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
 <mapper namespace="edu.zju.approval.user.UserMapper">
     <sql id="userColumns">
-        id, department_id, username, full_name, email, password_hash, status, created_at, updated_at
+        id, department_id, username, full_name, email, password_hash, status, authorization_version, created_at, updated_at
     </sql>
 
     <select id="findById" resultType="edu.zju.approval.user.UserRecord" flushCache="true">
@@ -16,4 +16,33 @@
         FROM users
         WHERE username = #{username}
     </select>
+
+    <select id="existsByUsername" resultType="boolean">
+        SELECT EXISTS(SELECT 1 FROM users WHERE username = #{username})
+    </select>
+
+    <select id="existsByEmail" resultType="boolean">
+        SELECT EXISTS(
+            SELECT 1 FROM users
+            WHERE email = #{email}
+            <if test="excludeUserId != null">
+                AND id &lt;&gt; #{excludeUserId}
+            </if>
+        )
+    </select>
+
+    <insert id="insert" parameterType="edu.zju.approval.user.NewUserRow"
+            useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO users (department_id, username, full_name, email, password_hash, status)
+        VALUES (NULL, #{username}, #{fullName}, #{email}, #{passwordHash}, #{status})
+    </insert>
+
+    <update id="updateProfile">
+        UPDATE users
+        <set>
+            <if test="fullName != null">full_name = #{fullName},</if>
+            <if test="email != null">email = #{email},</if>
+        </set>
+        WHERE id = #{id}
+    </update>
 </mapper>

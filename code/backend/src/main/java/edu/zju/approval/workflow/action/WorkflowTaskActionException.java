@@ -2,7 +2,7 @@ package edu.zju.approval.workflow.action;
 
 public final class WorkflowTaskActionException extends RuntimeException {
     public enum Reason {
-        TASK_NOT_FOUND,
+        INVALID_QUERY, TASK_NOT_FOUND,
         RELATIONSHIP_CONFLICT,
         ACTOR_NOT_ASSIGNEE,
         SELF_APPROVAL_FORBIDDEN,

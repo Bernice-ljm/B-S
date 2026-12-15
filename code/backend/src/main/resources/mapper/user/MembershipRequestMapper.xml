@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="edu.zju.approval.user.MembershipRequestMapper">
+    <insert id="insertDepartmentJoin" parameterType="edu.zju.approval.user.NewMembershipRequestRow"
+            useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO membership_requests
+            (user_id, request_type, requested_department_id, requested_role_id, status)
+        VALUES
+            (#{userId}, 'DEPARTMENT_JOIN', #{requestedDepartmentId}, NULL, 'PENDING')
+    </insert>
+
+    <select id="findPendingDepartmentJoinByUserId"
+            resultType="edu.zju.approval.user.MembershipRequestRecord">
+        SELECT mr.id,
+               mr.user_id,
+               mr.request_type,
+               mr.status,
+               mr.requested_department_id,
+               d.department_code AS requested_department_code,
+               d.name AS requested_department_name,
+               mr.created_at
+        FROM membership_requests mr
+        JOIN departments d ON d.id = mr.requested_department_id
+        WHERE mr.user_id = #{userId}
+          AND mr.request_type = 'DEPARTMENT_JOIN'
+          AND mr.status = 'PENDING'
+        ORDER BY mr.created_at DESC, mr.id DESC
+        LIMIT 1
+    </select>
+
+    <select id="findLatestDepartmentJoinByUserId"
+            resultType="edu.zju.approval.user.MembershipRequestRecord">
+        SELECT mr.id, mr.user_id, mr.request_type, mr.status, mr.requested_department_id,
+               d.department_code AS requested_department_code, d.name AS requested_department_name,
+               mr.created_at
+        FROM membership_requests mr
+        JOIN departments d ON d.id = mr.requested_department_id
+        WHERE mr.user_id = #{userId} AND mr.request_type = 'DEPARTMENT_JOIN'
+        ORDER BY mr.created_at DESC, mr.id DESC
+        LIMIT 1
+    </select>
+</mapper>

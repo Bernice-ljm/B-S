@@ -1,0 +1,140 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="edu.zju.approval.attachment.AttachmentMapper">
+    <insert id="insert" useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO attachments (uploader_id, storage_key, original_name, mime_type, size_bytes, sha256)
+        VALUES (#{uploaderId}, #{storageKey}, #{originalName}, #{mimeType}, #{sizeBytes}, #{sha256})
+    </insert>
+    <resultMap id="attachmentRecord" type="edu.zju.approval.attachment.AttachmentRecord">
+        <constructor>
+            <arg column="id" javaType="long"/>
+            <arg column="uploader_id" javaType="long"/>
+            <arg column="storage_key" javaType="java.lang.String"/>
+            <arg column="original_name" javaType="java.lang.String"/>
+            <arg column="mime_type" javaType="java.lang.String"/>
+            <arg column="size_bytes" javaType="long"/>
+            <arg column="sha256" javaType="java.lang.String"/>
+            <arg column="created_at" javaType="java.time.LocalDateTime"/>
+        </constructor>
+    </resultMap>
+    <sql id="columns">id, uploader_id, storage_key, original_name, mime_type, size_bytes, sha256, created_at</sql>
+    <select id="findById" resultMap="attachmentRecord">
+        SELECT <include refid="columns"/> FROM attachments WHERE id = #{id}
+    </select>
+    <select id="lockById" resultMap="attachmentRecord">
+        SELECT <include refid="columns"/> FROM attachments WHERE id = #{id} FOR UPDATE
+    </select>
+    <select id="findBoundApplicationIds" resultType="long">
+        SELECT application_id FROM attachment_binds WHERE attachment_id = #{id}
+        UNION SELECT reimbursement_id FROM item_receipts WHERE attachment_id = #{id}
+        ORDER BY application_id
+    </select>
+    <select id="hasAnyReference" resultType="int">
+        SELECT CASE WHEN EXISTS(SELECT 1 FROM attachment_binds WHERE attachment_id = #{id})
+                         OR EXISTS(SELECT 1 FROM item_receipts WHERE attachment_id = #{id})
+                         OR EXISTS(SELECT 1 FROM application_field_attachments WHERE attachment_id = #{id})
+                    THEN 1 ELSE 0 END
+    </select>
+    <select id="findByApplication" resultType="edu.zju.approval.attachment.AttachmentView">
+        SELECT a.id, a.original_name, a.mime_type, a.size_bytes, a.created_at,
+               b.purpose, b.quote_id, fa.template_field_id AS field_id,
+               u.full_name AS uploader_name
+        FROM attachment_binds b JOIN attachments a ON a.id = b.attachment_id
+        JOIN users u ON u.id = a.uploader_id
+        LEFT JOIN application_field_attachments fa
+          ON fa.application_id = b.application_id AND fa.attachment_id = b.attachment_id
+        WHERE b.application_id = #{applicationId}
+        UNION ALL
+        SELECT a.id, a.original_name, a.mime_type, a.size_bytes, a.created_at,
+               'RECEIPT' AS purpose, NULL AS quote_id, NULL AS field_id,
+               u.full_name AS uploader_name
+        FROM item_receipts r JOIN attachments a ON a.id = r.attachment_id
+        JOIN users u ON u.id = a.uploader_id
+        WHERE r.reimbursement_id = #{applicationId}
+        ORDER BY created_at, id
+    </select>
+    <select id="lockDraftTarget" resultType="edu.zju.approval.attachment.AttachmentDraftTarget">
+        SELECT id, applicant_id, status, application_type, template_version_id
+        FROM applications WHERE id = #{applicationId} FOR UPDATE
+    </select>
+    <select id="findQuoteInApplication" resultType="long">
+        SELECT id FROM procurement_quotes WHERE id = #{quoteId} AND procurement_id = #{applicationId}
+    </select>
+    <select id="findExpenseItemInApplication" resultType="long">
+        SELECT id FROM expense_items WHERE id = #{expenseItemId} AND reimbursement_id = #{applicationId}
+    </select>
+    <select id="isAttachmentField" resultType="boolean">
+        SELECT EXISTS(
+            SELECT 1 FROM applications a
+            JOIN template_fields f ON f.template_version_id = a.template_version_id
+            JOIN application_field_values v
+              ON v.application_id = a.id AND v.template_field_id = f.id
+            WHERE a.id = #{applicationId} AND f.id = #{fieldId}
+              AND f.data_type = 'ATTACHMENT'
+        )
+    </select>
+    <insert id="insertBind">
+        INSERT INTO attachment_binds (application_id, attachment_id, purpose, quote_id)
+        VALUES (#{applicationId}, #{attachmentId}, #{purpose}, #{quoteId})
+    </insert>
+    <delete id="deleteBind">
+        DELETE FROM attachment_binds WHERE application_id = #{applicationId} AND attachment_id = #{attachmentId}
+    </delete>
+    <delete id="deleteDraftBindings">
+        DELETE FROM attachment_binds WHERE application_id = #{applicationId}
+    </delete>
+    <insert id="insertFieldAttachment">
+        INSERT INTO application_field_attachments (application_id, template_field_id, attachment_id, sequence_no)
+        VALUES (#{applicationId}, #{fieldId}, #{attachmentId}, #{sequenceNo})
+    </insert>
+    <select id="findCopySources" resultType="edu.zju.approval.attachment.AttachmentCopySource">
+        SELECT a.id, a.uploader_id, a.storage_key, a.original_name, a.mime_type, a.size_bytes,
+               a.sha256, a.created_at, b.purpose, b.quote_id,
+               fa.template_field_id AS field_id, fa.sequence_no AS field_sequence,
+               NULL AS expense_sequence, NULL AS receipt_no
+        FROM attachment_binds b
+        JOIN attachments a ON a.id = b.attachment_id
+        LEFT JOIN application_field_attachments fa
+          ON fa.application_id = b.application_id AND fa.attachment_id = b.attachment_id
+        WHERE b.application_id = #{applicationId}
+        UNION ALL
+        SELECT a.id, a.uploader_id, a.storage_key, a.original_name, a.mime_type, a.size_bytes,
+               a.sha256, a.created_at, 'RECEIPT' AS purpose, NULL AS quote_id,
+               NULL AS field_id, NULL AS field_sequence, e.sequence_no AS expense_sequence, r.receipt_no
+        FROM item_receipts r
+        JOIN expense_items e ON e.id = r.expense_item_id AND e.reimbursement_id = r.reimbursement_id
+        JOIN attachments a ON a.id = r.attachment_id
+        WHERE r.reimbursement_id = #{applicationId}
+        ORDER BY id
+    </select>
+    <insert id="insertReceiptByExpenseSequence">
+        INSERT INTO item_receipts (expense_item_id, attachment_id, reimbursement_id, receipt_no)
+        SELECT id, #{attachmentId}, #{applicationId}, #{receiptNo}
+        FROM expense_items
+        WHERE reimbursement_id = #{applicationId} AND sequence_no = #{expenseSequence}
+    </insert>
+    <insert id="insertReceipt">
+        INSERT INTO item_receipts (expense_item_id, attachment_id, reimbursement_id, receipt_no)
+        VALUES (#{expenseItemId}, #{attachmentId}, #{applicationId}, #{receiptNo})
+    </insert>
+    <delete id="deleteReceipt">
+        DELETE FROM item_receipts WHERE reimbursement_id = #{applicationId} AND attachment_id = #{attachmentId}
+    </delete>
+    <select id="findUnboundBefore" resultMap="attachmentRecord">
+        SELECT <include refid="columns"/> FROM attachments a
+        WHERE a.created_at &lt; #{cutoff}
+          AND NOT EXISTS(SELECT 1 FROM attachment_binds b WHERE b.attachment_id = a.id)
+          AND NOT EXISTS(SELECT 1 FROM item_receipts r WHERE r.attachment_id = a.id)
+          AND NOT EXISTS(SELECT 1 FROM application_field_attachments f WHERE f.attachment_id = a.id)
+        ORDER BY a.created_at, a.id LIMIT #{limit}
+    </select>
+    <select id="currentDatabaseTime" resultType="java.time.LocalDateTime">SELECT CURRENT_TIMESTAMP(3)</select>
+    <select id="findAllStorageKeys" resultType="string">SELECT storage_key FROM attachments</select>
+    <delete id="deleteIfUnbound">
+        DELETE a FROM attachments a
+        WHERE a.id = #{id} AND a.created_at &lt; #{cutoff}
+          AND NOT EXISTS(SELECT 1 FROM attachment_binds b WHERE b.attachment_id = a.id)
+          AND NOT EXISTS(SELECT 1 FROM item_receipts r WHERE r.attachment_id = a.id)
+          AND NOT EXISTS(SELECT 1 FROM application_field_attachments f WHERE f.attachment_id = a.id)
+    </delete>
+</mapper>

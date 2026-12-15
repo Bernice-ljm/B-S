@@ -24,7 +24,8 @@ class PublishedTemplateImmutabilityMigrationTests {
         createSchema(schema);
         try {
             Flyway.configure().dataSource(databaseUrl(schema), username, password)
-                    .locations("classpath:db/migration").validateMigrationNaming(true).load().migrate();
+                    .locations("classpath:db/migration").target("8")
+                    .validateMigrationNaming(true).load().migrate();
             try (Connection connection = connect(schema)) {
                 execute(connection, "INSERT INTO workflow_templates (id,template_key,name,status,created_by) "
                         + "VALUES (9701,'V7_TEMPLATE','V7 template','DRAFT',1)");

@@ -48,7 +48,7 @@ class WorkflowSnapshotPersistenceMigrationTests {
     private Flyway flyway(String schema, String target) {
         var configuration = Flyway.configure().dataSource(databaseUrl(schema), username, password)
                 .locations("classpath:db/migration").validateMigrationNaming(true);
-        if (target != null) configuration.target(target);
+        configuration.target(target == null ? "8" : target);
         return configuration.load();
     }
     private Connection connect(String schema) throws SQLException {

@@ -218,8 +218,9 @@ class ApplicationPortalEndToEndIntegrationTests {
                 + "{\"itemName\":\"Keyboard\",\"quantity\":1,\"unit\":\"piece\",\"unitPriceMinor\":12000},"
                 + "{\"itemName\":\"Display\",\"quantity\":1,\"unit\":\"piece\",\"unitPriceMinor\":28000}],"
                 + "\"quotes\":[{\"supplierName\":\"Supplier A\",\"quoteTotalMinor\":40000,\"quotedAt\":\""
-                + date + "\",\"selected\":true,\"selectionReason\":\"lowest\"},{\"supplierName\":\"Supplier B\","
-                + "\"quoteTotalMinor\":42000,\"quotedAt\":\"" + date + "\",\"selected\":false}]}";
+                + date + "\",\"selected\":true,\"selectionReason\":\"lowest\",\"purchaseUrl\":\"https://example.test/a\"},"
+                + "{\"supplierName\":\"Supplier B\",\"quoteTotalMinor\":42000,\"quotedAt\":\"" + date
+                + "\",\"selected\":false,\"purchaseUrl\":\"https://example.test/b\"}]}";
     }
 
     private long taskFor(JsonNode page, long applicationId) {

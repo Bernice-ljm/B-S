@@ -29,7 +29,7 @@ public class AcceptanceDataSeeder implements ApplicationRunner {
         if (password.length() < 12) {
             throw new IllegalStateException("Acceptance seed password must contain at least 12 characters");
         }
-        jdbc.update("UPDATE users SET password_hash=? WHERE id IN (2,3,4,6)", passwordEncoder.encode(password));
+        jdbc.update("UPDATE users SET password_hash=? WHERE id IN (1,2,3,4,6)", passwordEncoder.encode(password));
         Integer count = jdbc.queryForObject(
                 "SELECT COUNT(*) FROM workflow_templates WHERE template_key='ACCEPTANCE_TWO_NODE'", Integer.class);
         if (count != null && count == 0) {

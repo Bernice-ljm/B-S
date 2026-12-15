@@ -146,7 +146,7 @@ class AuthorizationServiceTests {
     }
 
     private AuthenticatedUser user(long id, String... roles) {
-        return new AuthenticatedUser(id, "user" + id, "User", 1L, Set.of(roles));
+        return new AuthenticatedUser(id, "user" + id, "User", 1L, Set.of(roles), "ACTIVE");
     }
 
     private void authenticate(AuthenticatedUser user) {

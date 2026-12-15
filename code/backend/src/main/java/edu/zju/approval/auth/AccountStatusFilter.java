@@ -34,17 +34,16 @@ public class AccountStatusFilter extends OncePerRequestFilter {
             FilterChain filterChain) throws ServletException, IOException {
         var authentication = SecurityContextHolder.getContext().getAuthentication();
         if (authentication != null && authentication.getPrincipal() instanceof AuthenticatedUser user) {
-            final boolean active;
+            final edu.zju.approval.user.UserRecord record;
             try {
-                active = userQueryService.findAuthenticationRecordById(user.userId())
-                        .filter(record -> "ACTIVE".equals(record.status()))
-                        .isPresent();
+                record = userQueryService.findAuthenticationRecordById(user.userId()).orElse(null);
             } catch (DataAccessException | TransactionException exception) {
                 errorWriter.write(response, request, HttpServletResponse.SC_SERVICE_UNAVAILABLE,
                         "AUTHENTICATION_SERVICE_UNAVAILABLE", "Authentication service unavailable");
                 return;
             }
-            if (!active) {
+            if (record == null || "DISABLED".equals(record.status()) || !record.status().equals(user.accountStatus())
+                    || record.authorizationVersion() != user.authorizationVersion()) {
                 var session = request.getSession(false);
                 if (session != null) {
                     session.invalidate();
@@ -54,7 +53,21 @@ public class AccountStatusFilter extends OncePerRequestFilter {
                         "AUTHENTICATION_REQUIRED", "Authentication required");
                 return;
             }
+            if ("PENDING_CONFIRMATION".equals(record.status()) && !pendingAllowed(request)) {
+                errorWriter.write(response, request, HttpServletResponse.SC_FORBIDDEN,
+                        "ACCOUNT_PENDING_CONFIRMATION", "Account is pending confirmation");
+                return;
+            }
         }
         filterChain.doFilter(request, response);
+    }
+
+    private static boolean pendingAllowed(HttpServletRequest request) {
+        String path=request.getRequestURI(); String method=request.getMethod();
+        return ("GET".equals(method) && ("/api/auth/csrf".equals(path) || "/api/auth/me".equals(path)
+                || "/api/auth/registration-options".equals(path)))
+                || ("PATCH".equals(method) && "/api/auth/me".equals(path))
+                || ("POST".equals(method) && "/api/auth/department-join-requests".equals(path))
+                || ("POST".equals(method) && "/api/auth/logout".equals(path));
     }
 }

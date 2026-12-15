@@ -75,10 +75,16 @@
     </select>
 
     <select id="findBoundApplicationIdsByAttachmentId" resultType="long">
-        SELECT bind.application_id
-        FROM attachments attachment
-        JOIN attachment_binds bind ON bind.attachment_id = attachment.id
-        WHERE attachment.id = #{attachmentId}
-        ORDER BY bind.application_id
+        SELECT application_id FROM attachment_binds WHERE attachment_id = #{attachmentId}
+        UNION SELECT reimbursement_id AS application_id FROM item_receipts WHERE attachment_id = #{attachmentId}
+        ORDER BY application_id
+    </select>
+    <select id="isWorkflowParticipant" resultType="boolean">
+        SELECT EXISTS(
+            SELECT 1 FROM workflow_instances i
+            JOIN workflow_instance_nodes n ON n.instance_id = i.id
+            JOIN workflow_node_assignees a ON a.node_id = n.id
+            WHERE i.application_id = #{applicationId} AND a.assignee_id = #{userId}
+        )
     </select>
 </mapper>

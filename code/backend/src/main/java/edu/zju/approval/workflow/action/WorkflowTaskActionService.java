@@ -23,6 +23,8 @@ import edu.zju.approval.workflow.write.LockedWorkflowTask;
 import edu.zju.approval.workflow.write.SnapshotPersistenceState;
 import edu.zju.approval.workflow.write.WorkflowTaskRelation;
 import edu.zju.approval.workflow.write.WorkflowWriteMapper;
+import edu.zju.approval.notification.NotificationPublisher;
+import edu.zju.approval.notification.NotificationType;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Service;
@@ -33,11 +35,13 @@ import java.security.MessageDigest;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDateTime;
+import java.time.LocalDate;
 import java.time.ZoneOffset;
 import java.util.Comparator;
 import java.util.HexFormat;
 import java.util.List;
 import java.util.Objects;
+import edu.zju.approval.application.domain.ApplicationType;
 
 import static edu.zju.approval.workflow.action.WorkflowTaskActionException.Reason;
 
@@ -50,20 +54,28 @@ public class WorkflowTaskActionService {
     private final WorkflowSnapshotCodec snapshotCodec;
     private final ObjectMapper resultMapper;
     private final Clock clock;
+    private final NotificationPublisher notifications;
 
     @Autowired
     public WorkflowTaskActionService(WorkflowWriteMapper mapper, WorkflowSnapshotCodec snapshotCodec,
-                                     ObjectMapper objectMapper) {
-        this(mapper, snapshotCodec, objectMapper, Clock.systemUTC());
+                                     ObjectMapper objectMapper, NotificationPublisher notifications) {
+        this(mapper, snapshotCodec, objectMapper, Clock.systemUTC(), notifications);
     }
 
     WorkflowTaskActionService(WorkflowWriteMapper mapper, WorkflowSnapshotCodec snapshotCodec,
                               ObjectMapper objectMapper, Clock clock) {
+        this(mapper, snapshotCodec, objectMapper, clock, NotificationPublisher.noop());
+    }
+
+    WorkflowTaskActionService(WorkflowWriteMapper mapper, WorkflowSnapshotCodec snapshotCodec,
+                              ObjectMapper objectMapper, Clock clock,
+                              NotificationPublisher notifications) {
         this.mapper = Objects.requireNonNull(mapper, "mapper");
         this.snapshotCodec = Objects.requireNonNull(snapshotCodec, "snapshotCodec");
         this.resultMapper = Objects.requireNonNull(objectMapper, "objectMapper").copy()
                 .enable(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES);
         this.clock = Objects.requireNonNull(clock, "clock");
+        this.notifications = Objects.requireNonNull(notifications, "notifications");
     }
 
     @Transactional
@@ -146,6 +158,7 @@ public class WorkflowTaskActionService {
                 var nextTask = new CreateWorkflowTaskCommand(next.id(), assignee.id(), assignee.assigneeId());
                 requireOne(mapper.insertTask(nextTask), "next workflow task");
                 requireGenerated(nextTask.getId(), "next workflow task");
+                notifications.taskAssigned(assignee.assigneeId(), application.id(), nextTask.getId());
                 requireOne(mapper.updateNodeStatus(next.id(), instance.id(), WorkflowNodeStatus.WAITING,
                         WorkflowNodeStatus.PENDING, null), "next workflow node activation");
                 requireOne(mapper.updateWorkflowInstance(instance.id(), WorkflowInstanceStatus.PENDING,
@@ -162,6 +175,13 @@ public class WorkflowTaskActionService {
         requireOne(mapper.insertApprovalLog(new CreateApprovalLogCommand(application.id(), instance.id(), current.id(), task.id(),
                 idempotency.getId(), actorId, ApprovalAction.valueOf(command.action().name()), command.comment(),
                 null, null, resultStatus, command.idempotencyKey(), databaseTime)), "approval log");
+        if (resultStatus == ApplicationStatus.REJECTED) {
+            notifications.applicationEvent(application.applicantId(), application.id(),
+                    NotificationType.APPLICATION_REJECTED, command.idempotencyKey());
+        } else if (resultStatus == ApplicationStatus.APPROVED) {
+            notifications.applicationEvent(application.applicantId(), application.id(),
+                    NotificationType.APPLICATION_APPROVED, command.idempotencyKey());
+        }
         requireOne(mapper.completeIdempotencyRecord(idempotency.getId(), writeResult(result), databaseTime),
                 "idempotency completion");
         return result;
@@ -169,13 +189,83 @@ public class WorkflowTaskActionService {
 
     @Transactional(readOnly = true)
     public PendingTaskPage pending(long actorId, int page, int size) {
-        if (actorId <= 0 || page < 0 || size < 1 || size > 100) {
-            throw new IllegalArgumentException("pending task page is invalid");
-        }
-        long offset = Math.multiplyExact((long) page, size);
-        return new PendingTaskPage(mapper.findPendingTasks(actorId, size, offset),
-                mapper.countPendingTasks(actorId), page, size);
+        return pending(actorId, page, size, null, null, null, null, null);
     }
+
+    @Transactional(readOnly = true)
+    public PendingTaskPage pending(long actorId, int page, int size, String typeValue,
+                                   String applicantValue, String keywordValue,
+                                   LocalDate createdFrom, LocalDate createdTo) {
+        if (actorId <= 0 || page < 0 || size < 1 || size > 100) {
+            throw failure(Reason.INVALID_QUERY, "pending task page is invalid");
+        }
+        ApplicationType type = parseType(typeValue);
+        String applicant = keyword(applicantValue, "applicant");
+        String keyword = keyword(keywordValue, "task");
+        DateRange range = dateRange(createdFrom, createdTo, "task creation");
+        long offset = Math.multiplyExact((long) page, size);
+        return new PendingTaskPage(mapper.findPendingTasks(actorId, type, applicant, keyword,
+                        range.from(), range.toExclusive(), size, offset),
+                mapper.countPendingTasks(actorId, type, applicant, keyword,
+                        range.from(), range.toExclusive()), page, size);
+    }
+
+    @Transactional(readOnly = true)
+    public HandledTaskPage completed(long actorId, int page, int size, String typeValue,
+                                     String resultValue, String keywordValue,
+                                     LocalDate actedFrom, LocalDate actedTo) {
+        if (actorId <= 0 || page < 0 || size < 1 || size > 100) {
+            throw failure(Reason.INVALID_QUERY, "completed task page is invalid");
+        }
+        ApplicationType type = parseType(typeValue);
+        WorkflowTaskStatus result = parseHandledResult(resultValue);
+        String keyword = keyword(keywordValue, "task");
+        DateRange range = dateRange(actedFrom, actedTo, "task action");
+        long offset = Math.multiplyExact((long) page, size);
+        return new HandledTaskPage(mapper.findHandledTasks(actorId, type, result, keyword,
+                        range.from(), range.toExclusive(), size, offset),
+                mapper.countHandledTasks(actorId, type, result, keyword,
+                        range.from(), range.toExclusive()), page, size);
+    }
+
+    private static ApplicationType parseType(String value) {
+        if (value == null || value.isBlank()) return null;
+        try { return ApplicationType.valueOf(value.trim().toUpperCase(java.util.Locale.ROOT)); }
+        catch (IllegalArgumentException exception) {
+            throw failure(Reason.INVALID_QUERY, "application type is invalid");
+        }
+    }
+
+    private static WorkflowTaskStatus parseHandledResult(String value) {
+        if (value == null || value.isBlank()) return null;
+        try {
+            WorkflowTaskStatus result = WorkflowTaskStatus.valueOf(value.trim().toUpperCase(java.util.Locale.ROOT));
+            if (result != WorkflowTaskStatus.APPROVED && result != WorkflowTaskStatus.REJECTED) {
+                throw failure(Reason.INVALID_QUERY, "handled result must be APPROVED or REJECTED");
+            }
+            return result;
+        } catch (IllegalArgumentException exception) {
+            throw failure(Reason.INVALID_QUERY, "handled result is invalid");
+        }
+    }
+
+    private static String keyword(String value, String label) {
+        if (value == null || value.isBlank()) return null;
+        String normalized = value.trim();
+        if (normalized.length() > 200) throw failure(Reason.INVALID_QUERY, label + " keyword is too long");
+        return normalized;
+    }
+
+    private static DateRange dateRange(LocalDate from, LocalDate to, String label) {
+        if ((from == null) != (to == null)) {
+            throw failure(Reason.INVALID_QUERY, label + " date range requires both boundaries");
+        }
+        if (from == null) return new DateRange(null, null);
+        if (from.isAfter(to)) throw failure(Reason.INVALID_QUERY, label + " date range is reversed");
+        return new DateRange(from.atStartOfDay(), to.plusDays(1).atStartOfDay());
+    }
+
+    private record DateRange(LocalDateTime from, LocalDateTime toExclusive) { }
 
     private void cancelWaitingNodes(long instanceId, List<LockedWorkflowNode> nodes, LockedWorkflowNode current,
                                     LocalDateTime occurredAt) {

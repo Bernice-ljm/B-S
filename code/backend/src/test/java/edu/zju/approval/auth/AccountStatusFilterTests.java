@@ -34,6 +34,52 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 class AccountStatusFilterTests {
 
+    @Test
+    void pendingSessionRejectsBusinessRequestWithoutInvalidatingSession() throws Exception {
+        var users = new UserQueryService(null,null,null) {
+            @Override public Optional<UserRecord> findAuthenticationRecordById(long id) {
+                var now=LocalDateTime.now();return Optional.of(new UserRecord(id,null,"pending","Pending","p@example.test","unused","PENDING_CONFIRMATION",now,now));
+            }
+        };
+        var filter=new AccountStatusFilter(users,new ApiErrorWriter(new ObjectMapper().findAndRegisterModules()));
+        var principal=new AuthenticatedUser(7L,"pending","Pending",null,Set.of(),"PENDING_CONFIRMATION");
+        SecurityContextHolder.getContext().setAuthentication(UsernamePasswordAuthenticationToken.authenticated(principal,null,Set.of()));
+        var request=new MockHttpServletRequest("GET","/api/applications");var session=(MockHttpSession)request.getSession(true);
+        var response=new MockHttpServletResponse();var chain=new MockFilterChain();filter.doFilter(request,response,chain);
+        assertThat(response.getStatus()).isEqualTo(403);assertThat(response.getContentAsString()).contains("ACCOUNT_PENDING_CONFIRMATION");
+        assertThat(session.isInvalid()).isFalse();assertThat(chain.getRequest()).isNull();
+    }
+
+    @Test
+    void statusSnapshotMismatchInvalidatesSession() throws Exception {
+        var users = new UserQueryService(null,null,null) {
+            @Override public Optional<UserRecord> findAuthenticationRecordById(long id) {
+                var now=LocalDateTime.now();return Optional.of(new UserRecord(id,1L,"user","User","u@example.test","unused","ACTIVE",now,now));
+            }
+        };
+        var filter=new AccountStatusFilter(users,new ApiErrorWriter(new ObjectMapper().findAndRegisterModules()));
+        var principal=new AuthenticatedUser(7L,"user","User",null,Set.of(),"PENDING_CONFIRMATION");
+        SecurityContextHolder.getContext().setAuthentication(UsernamePasswordAuthenticationToken.authenticated(principal,null,Set.of()));
+        var request=new MockHttpServletRequest("GET","/api/auth/me");var session=(MockHttpSession)request.getSession(true);
+        var response=new MockHttpServletResponse();filter.doFilter(request,response,new MockFilterChain());
+        assertThat(response.getStatus()).isEqualTo(401);assertThat(session.isInvalid()).isTrue();
+    }
+
+    @Test
+    void authorizationVersionMismatchInvalidatesSession() throws Exception {
+        var users = new UserQueryService(null,null,null) {
+            @Override public Optional<UserRecord> findAuthenticationRecordById(long id) {
+                var now=LocalDateTime.now();return Optional.of(new UserRecord(id,1L,"user","User","u@example.test","unused","ACTIVE",2L,now,now));
+            }
+        };
+        var filter=new AccountStatusFilter(users,new ApiErrorWriter(new ObjectMapper().findAndRegisterModules()));
+        var principal=new AuthenticatedUser(7L,"user","User",1L,Set.of("EMPLOYEE"),"ACTIVE",1L);
+        SecurityContextHolder.getContext().setAuthentication(UsernamePasswordAuthenticationToken.authenticated(principal,null,Set.of()));
+        var request=new MockHttpServletRequest("GET","/api/auth/me");var session=(MockHttpSession)request.getSession(true);
+        var response=new MockHttpServletResponse();filter.doFilter(request,response,new MockFilterChain());
+        assertThat(response.getStatus()).isEqualTo(401);assertThat(session.isInvalid()).isTrue();
+    }
+
     @AfterEach
     void clearSecurityContext() {
         SecurityContextHolder.clearContext();
@@ -49,7 +95,7 @@ class AccountStatusFilterTests {
         };
         var filter = new AccountStatusFilter(
                 unavailableUsers, new ApiErrorWriter(new ObjectMapper().findAndRegisterModules()));
-        var principal = new AuthenticatedUser(42L, "synthetic", "Synthetic User", 1L, Set.of());
+        var principal = new AuthenticatedUser(42L, "synthetic", "Synthetic User", 1L, Set.of(), "ACTIVE");
         SecurityContextHolder.getContext().setAuthentication(
                 UsernamePasswordAuthenticationToken.authenticated(principal, null, Set.of()));
 
@@ -76,7 +122,7 @@ class AccountStatusFilterTests {
 
             var filter = new AccountStatusFilter(
                     userQueryService, new ApiErrorWriter(new ObjectMapper().findAndRegisterModules()));
-            var principal = new AuthenticatedUser(42L, "synthetic", "Synthetic User", 1L, Set.of());
+            var principal = new AuthenticatedUser(42L, "synthetic", "Synthetic User", 1L, Set.of(), "ACTIVE");
             var authentication = UsernamePasswordAuthenticationToken.authenticated(
                     principal, null, Set.of());
             SecurityContext originalSecurityContext = SecurityContextHolder.createEmptyContext();
@@ -156,6 +202,11 @@ class AccountStatusFilterTests {
                 public Optional<UserRecord> findByUsername(String username) {
                     return Optional.empty();
                 }
+
+                @Override public boolean existsByUsername(String username) { return false; }
+                @Override public boolean existsByEmail(String email, Long excludeUserId) { return false; }
+                @Override public int insert(edu.zju.approval.user.NewUserRow user) { return 0; }
+                @Override public int updateProfile(long id, String fullName, String email) { return 0; }
             };
         }
 

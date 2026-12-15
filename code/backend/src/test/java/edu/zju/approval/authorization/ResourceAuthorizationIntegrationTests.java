@@ -307,7 +307,7 @@ class ResourceAuthorizationIntegrationTests {
     }
 
     private void authenticate(long userId, String username, String... roles) {
-        var principal = new AuthenticatedUser(userId, username, username, 1L, Set.of(roles));
+        var principal = new AuthenticatedUser(userId, username, username, 1L, Set.of(roles), "ACTIVE");
         SecurityContextHolder.getContext().setAuthentication(
                 UsernamePasswordAuthenticationToken.authenticated(principal, null, List.of()));
     }

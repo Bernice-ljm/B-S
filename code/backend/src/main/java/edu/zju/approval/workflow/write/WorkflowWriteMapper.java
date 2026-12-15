@@ -40,11 +40,36 @@ public interface WorkflowWriteMapper {
             @Param("actorId") long actorId, @Param("expectedStatus") WorkflowTaskStatus expectedStatus,
             @Param("targetStatus") WorkflowTaskStatus targetStatus, @Param("opinion") String opinion,
             @Param("actedAt") LocalDateTime actedAt);
+    int cancelTask(@Param("id") long id, @Param("nodeId") long nodeId,
+                   @Param("actedAt") LocalDateTime actedAt);
     int insertTask(CreateWorkflowTaskCommand command);
     int insertIdempotencyRecord(CreateIdempotencyRecordCommand command);
     int completeIdempotencyRecord(@Param("id") long id, @Param("savedResult") String savedResult,
             @Param("completedAt") LocalDateTime completedAt);
-    long countPendingTasks(@Param("assigneeId") long assigneeId);
+    long countPendingTasks(@Param("assigneeId") long assigneeId,
+            @Param("applicationType") edu.zju.approval.application.domain.ApplicationType applicationType,
+            @Param("applicantKeyword") String applicantKeyword,
+            @Param("keyword") String keyword,
+            @Param("createdFrom") LocalDateTime createdFrom,
+            @Param("createdTo") LocalDateTime createdTo);
     List<PendingWorkflowTask> findPendingTasks(@Param("assigneeId") long assigneeId,
+            @Param("applicationType") edu.zju.approval.application.domain.ApplicationType applicationType,
+            @Param("applicantKeyword") String applicantKeyword,
+            @Param("keyword") String keyword,
+            @Param("createdFrom") LocalDateTime createdFrom,
+            @Param("createdTo") LocalDateTime createdTo,
+            @Param("limit") int limit, @Param("offset") long offset);
+    long countHandledTasks(@Param("actorId") long actorId,
+            @Param("applicationType") edu.zju.approval.application.domain.ApplicationType applicationType,
+            @Param("result") WorkflowTaskStatus result,
+            @Param("keyword") String keyword,
+            @Param("actedFrom") LocalDateTime actedFrom,
+            @Param("actedTo") LocalDateTime actedTo);
+    List<HandledWorkflowTask> findHandledTasks(@Param("actorId") long actorId,
+            @Param("applicationType") edu.zju.approval.application.domain.ApplicationType applicationType,
+            @Param("result") WorkflowTaskStatus result,
+            @Param("keyword") String keyword,
+            @Param("actedFrom") LocalDateTime actedFrom,
+            @Param("actedTo") LocalDateTime actedTo,
             @Param("limit") int limit, @Param("offset") long offset);
 }

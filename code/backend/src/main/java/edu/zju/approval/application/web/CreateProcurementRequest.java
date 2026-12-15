@@ -9,6 +9,8 @@ import jakarta.validation.constraints.NotEmpty;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.PositiveOrZero;
 import jakarta.validation.constraints.Size;
+import jakarta.validation.constraints.Positive;
+import jakarta.validation.constraints.Pattern;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
@@ -22,8 +24,16 @@ public record CreateProcurementRequest(
         @PositiveOrZero long budgetMinor,
         boolean singleSource,
         @Size(max = 1000) String singleSourceReason,
-        @NotEmpty @Size(min = 2, max = 100) List<@Valid Item> items,
-        @NotEmpty @Size(max = 20) List<@Valid Quote> quotes) {
+        @NotEmpty @Size(max = 100) List<@Valid Item> items,
+        @NotEmpty @Size(max = 20) List<@Valid Quote> quotes,
+        @Size(max = 100) List<@Positive Long> attachmentIds) {
+
+    public CreateProcurementRequest(String title, String remarks, String reason, LocalDate expectedDate,
+                                    long budgetMinor, boolean singleSource, String singleSourceReason,
+                                    List<Item> items, List<Quote> quotes) {
+        this(title, remarks, reason, expectedDate, budgetMinor, singleSource, singleSourceReason,
+                items, quotes, null);
+    }
 
     public record Item(@NotBlank @Size(max = 160) String itemName,
                        @Size(max = 500) String specification,
@@ -37,5 +47,13 @@ public record CreateProcurementRequest(
                         @NotNull LocalDate quotedAt,
                         boolean selected,
                         @Size(max = 1000) String selectionReason,
-                        @Size(max = 2048) String purchaseUrl) { }
+                       @Size(max = 2048)
+                       @Pattern(regexp = "(?i)^https?://[^\\s]+$", message = "purchaseUrl must use http or https")
+                       String purchaseUrl,
+                       @Size(max = 10) List<@Positive Long> attachmentIds) {
+        public Quote(String supplierName, long quoteTotalMinor, LocalDate quotedAt, boolean selected,
+                     String selectionReason, String purchaseUrl) {
+            this(supplierName, quoteTotalMinor, quotedAt, selected, selectionReason, purchaseUrl, null);
+        }
+    }
 }

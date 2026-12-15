@@ -11,5 +11,6 @@ public record AuthResponse(
         String email,
         String status,
         DepartmentRecord department,
-        Set<String> roleKeys) {
+        Set<String> roleKeys,
+        MembershipRequestResponse membershipRequest) {
 }

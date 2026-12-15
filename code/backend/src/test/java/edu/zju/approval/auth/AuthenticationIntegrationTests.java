@@ -26,6 +26,7 @@ import java.util.Map;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -99,12 +100,80 @@ class AuthenticationIntegrationTests {
     }
 
     @Test
-    void rejectsWrongPasswordUnknownDisabledAndPendingUsersUniformly() throws Exception {
+    void rejectsWrongPasswordUnknownAndDisabledUsersUniformly() throws Exception {
         assertLoginRejected("auth.employee", "wrong-password");
         assertLoginRejected("auth.missing", PASSWORD);
         assertLoginRejected("auth.disabled", PASSWORD);
-        assertLoginRejected("auth.pending", PASSWORD);
     }
+
+    @Test
+    void pendingUserGetsRestrictedSessionAndStatusTransitionInvalidatesIt() throws Exception {
+        MockHttpSession session=login("auth.pending");
+        mockMvc.perform(get("/api/auth/me").session(session)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("PENDING_CONFIRMATION"))
+                .andExpect(jsonPath("$.department").isEmpty()).andExpect(jsonPath("$.roleKeys").isEmpty());
+        mockMvc.perform(get("/api/applications").session(session)).andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value("ACCOUNT_PENDING_CONFIRMATION"));
+        mockMvc.perform(get("/api/auth/me").session(session)).andExpect(status().isOk());
+        jdbcTemplate.update("UPDATE users SET status='ACTIVE', department_id=1 WHERE username='auth.pending'");
+        mockMvc.perform(get("/api/auth/me").session(session)).andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void registrationPersistsPendingIdentityAndDepartmentJoinWithoutSession() throws Exception {
+        var session=new MockHttpSession();var csrf=obtainCsrf(session);
+        String body=objectMapper.writeValueAsString(Map.of("username","  Fresh.User ","fullName"," 新员工 ","email"," FRESH@EXAMPLE.TEST ","password","Register-Password-1","requestedDepartmentId",1));
+        MvcResult result=mockMvc.perform(post("/api/auth/register").session(session).cookie(csrf.cookie())
+                        .header("X-XSRF-TOKEN",csrf.cookie().getValue()).contentType("application/json").content(body))
+                .andExpect(status().isCreated()).andExpect(jsonPath("$.username").value("fresh.user"))
+                .andExpect(jsonPath("$.status").value("PENDING_CONFIRMATION"))
+                .andExpect(jsonPath("$.department").isEmpty()).andExpect(jsonPath("$.roleKeys").isEmpty())
+                .andExpect(jsonPath("$.membershipRequest.requestType").value("DEPARTMENT_JOIN"))
+                .andExpect(jsonPath("$.membershipRequest.status").value("PENDING")).andReturn();
+        assertThat(result.getRequest().getSession(false).getAttribute("SPRING_SECURITY_CONTEXT")).isNull();
+        var row=jdbcTemplate.queryForMap("SELECT department_id,status,password_hash,email FROM users WHERE username='fresh.user'");
+        assertThat(row.get("department_id")).isNull();assertThat(row.get("status")).isEqualTo("PENDING_CONFIRMATION");
+        assertThat(row.get("email")).isEqualTo("fresh@example.test");assertThat(encoderMatches(row.get("password_hash"))).isTrue();
+        assertThat(jdbcTemplate.queryForObject("SELECT COUNT(*) FROM user_roles ur JOIN users u ON u.id=ur.user_id WHERE u.username='fresh.user'",Integer.class)).isZero();
+        assertThat(jdbcTemplate.queryForObject("SELECT COUNT(*) FROM membership_requests mr JOIN users u ON u.id=mr.user_id WHERE u.username='fresh.user' AND mr.request_type='DEPARTMENT_JOIN' AND mr.status='PENDING'",Integer.class)).isEqualTo(1);
+    }
+
+    @Test
+    void registrationAndProfileRejectUnknownPrivilegeFields() throws Exception {
+        var anonymous=new MockHttpSession();var csrf=obtainCsrf(anonymous);
+        mockMvc.perform(post("/api/auth/register").session(anonymous).cookie(csrf.cookie()).header("X-XSRF-TOKEN",csrf.cookie().getValue())
+                        .contentType("application/json").content(objectMapper.writeValueAsString(Map.of("username","attacker","fullName","A","email","a@example.test","password","Password-123","requestedDepartmentId",1,"status","ACTIVE","role","SYSTEM_ADMIN"))))
+                .andExpect(status().isUnprocessableEntity()).andExpect(jsonPath("$.code").value("VALIDATION_FAILED"));
+        var session=login("auth.employee");var authCsrf=obtainCsrf(session);
+        mockMvc.perform(patch("/api/auth/me").session(session).cookie(authCsrf.cookie()).header("X-XSRF-TOKEN",authCsrf.cookie().getValue())
+                        .contentType("application/json").content(objectMapper.writeValueAsString(Map.of("fullName","Changed","status","DISABLED"))))
+                .andExpect(status().isUnprocessableEntity()).andExpect(jsonPath("$.code").value("VALIDATION_FAILED"));
+    }
+
+    @Test
+    void pendingUserCanUpdateOnlyOwnProfile() throws Exception {
+        var session=login("auth.pending");var csrf=obtainCsrf(session);
+        mockMvc.perform(patch("/api/auth/me").session(session).cookie(csrf.cookie()).header("X-XSRF-TOKEN",csrf.cookie().getValue())
+                        .contentType("application/json").content(objectMapper.writeValueAsString(Map.of("fullName"," Pending Renamed ","email"," PENDING.NEW@EXAMPLE.TEST "))))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.fullName").value("Pending Renamed"))
+                .andExpect(jsonPath("$.email").value("pending.new@example.test"));
+        assertThat(jdbcTemplate.queryForMap("SELECT status,department_id FROM users WHERE username='auth.pending'").get("status")).isEqualTo("PENDING_CONFIRMATION");
+    }
+
+    @Test
+    void profileEmailConflictRollsBackNameAndUnavailableDepartmentIsRejected() throws Exception {
+        var session=login("auth.employee");var csrf=obtainCsrf(session);
+        mockMvc.perform(patch("/api/auth/me").session(session).cookie(csrf.cookie()).header("X-XSRF-TOKEN",csrf.cookie().getValue())
+                        .contentType("application/json").content(objectMapper.writeValueAsString(Map.of("fullName","Must Roll Back","email","auth.admin@example.test"))))
+                .andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("IDENTITY_ALREADY_EXISTS"));
+        assertThat(jdbcTemplate.queryForObject("SELECT full_name FROM users WHERE username='auth.employee'",String.class)).isEqualTo("Auth Employee");
+        var anonymous=new MockHttpSession();var anonymousCsrf=obtainCsrf(anonymous);
+        mockMvc.perform(post("/api/auth/register").session(anonymous).cookie(anonymousCsrf.cookie()).header("X-XSRF-TOKEN",anonymousCsrf.cookie().getValue())
+                        .contentType("application/json").content(objectMapper.writeValueAsString(Map.of("username","bad.department","fullName","Bad Department","email","bad.department@example.test","password","Password-123","requestedDepartmentId",999999))))
+                .andExpect(status().isUnprocessableEntity()).andExpect(jsonPath("$.code").value("REQUESTED_DEPARTMENT_UNAVAILABLE"));
+    }
+
+    private boolean encoderMatches(Object hash){return passwordEncoder.matches("Register-Password-1",String.valueOf(hash));}
 
     @Test
     void currentUserRequiresAuthenticationAndKeepsUsersIsolated() throws Exception {

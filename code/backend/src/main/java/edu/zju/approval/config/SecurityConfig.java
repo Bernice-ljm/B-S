@@ -101,7 +101,13 @@ public class SecurityConfig {
                                 "ACCESS_DENIED", "Access denied")))
                 .authorizeHttpRequests(authorize -> authorize
                         .requestMatchers("/actuator/health", "/api/auth/csrf", "/api/auth/login").permitAll()
+                        .requestMatchers(HttpMethod.GET, "/api/auth/registration-options").permitAll()
+                        .requestMatchers(HttpMethod.POST, "/api/auth/register").permitAll()
                         .requestMatchers("/api/auth/me", "/api/auth/logout").authenticated()
+                        .requestMatchers(HttpMethod.POST, "/api/auth/department-join-requests").authenticated()
+                        .requestMatchers("/api/admin/**").hasRole("SYSTEM_ADMIN")
+                        .requestMatchers(HttpMethod.GET, "/api/statistics/me").authenticated()
+                        .requestMatchers("/api/attachments/**").authenticated()
                         .requestMatchers(HttpMethod.GET, "/api/applications").denyAll()
                         .requestMatchers("/api/applications/**").authenticated()
                         .requestMatchers("/api/workflow/tasks/**").authenticated()

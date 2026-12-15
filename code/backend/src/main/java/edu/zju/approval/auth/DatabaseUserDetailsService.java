@@ -26,6 +26,7 @@ public class DatabaseUserDetailsService implements UserDetailsService {
         var profile = userQueryService.findProfileById(record.id())
                 .orElseThrow(() -> new UsernameNotFoundException("Authentication failed"));
         var authorities = profile.roles().stream()
+                .filter(role -> "ACTIVE".equals(record.status()))
                 .filter(role -> "ACTIVE".equals(role.status()))
                 .map(role -> new SimpleGrantedAuthority(authorityName(role.roleKey())))
                 .toList();
@@ -33,7 +34,7 @@ public class DatabaseUserDetailsService implements UserDetailsService {
         return User.withUsername(record.username())
                 .password(record.passwordHash())
                 .authorities(authorities)
-                .disabled(!"ACTIVE".equals(record.status()))
+                .disabled(!"ACTIVE".equals(record.status()) && !"PENDING_CONFIRMATION".equals(record.status()))
                 .build();
     }
 
