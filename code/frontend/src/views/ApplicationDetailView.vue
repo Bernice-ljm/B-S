@@ -26,6 +26,10 @@ const generalAttachments = computed(() => data.value?.attachments.filter(attachm
   attachment.quoteId == null && attachment.purpose !== 'RECEIPT') || [])
 const quoteAttachments = (quoteId: number) => data.value?.attachments.filter(attachment =>
   attachment.quoteId === quoteId) || []
+const warningReceipt = (attachmentId: number) => data.value?.reimbursement?.expenseItems
+  .flatMap(expense => expense.receipts).find(receipt => receipt.attachmentId === attachmentId)
+const warningReason = (reason: 'RECEIPT_NO_MATCH' | 'FILE_HASH_MATCH') =>
+  reason === 'RECEIPT_NO_MATCH' ? '票据号码相同' : '上传文件字节相同（SHA-256）'
 async function downloadAttachment(id: number, name: string) {
   try {
     const blob = await attachmentsApi.download(id)
@@ -182,6 +186,24 @@ onMounted(load)
               <el-descriptions-item label="预算策略">{{ data.reimbursement.budgetPolicy }}</el-descriptions-item>
               <el-descriptions-item label="超预算说明">{{ data.reimbursement.overBudgetReason || '—' }}</el-descriptions-item>
             </el-descriptions>
+            <el-alert v-if="!data.reimbursement.duplicateReceiptCheck.available"
+              class="receipt-warning" type="error" show-icon :closable="false"
+              title="票据候选检查暂不可用，本次结果不能视为未发现匹配票据。" />
+            <el-alert v-else-if="data.reimbursement.duplicateReceiptCheck.warnings.length"
+              class="receipt-warning" type="warning" show-icon :closable="false"
+              title="发现可能匹配的历史票据">
+              <template #default>
+                <p>以下结果仅为非阻断候选，不代表已经确认重复报销或欺诈，需要由有权限的财务人员进一步核实。</p>
+                <ul>
+                  <li v-for="warning in data.reimbursement.duplicateReceiptCheck.warnings"
+                    :key="warning.attachmentId">
+                    {{ warningReceipt(warning.attachmentId)?.originalName || '当前票据' }}：
+                    {{ warning.matchReasons.map(warningReason).join('、') }}；
+                    涉及 {{ warning.candidateApplicationCount }} 个审批中或已通过的候选申请。
+                  </li>
+                </ul>
+              </template>
+            </el-alert>
             <h3>费用明细</h3>
             <el-table :data="data.reimbursement.expenseItems" size="small">
               <el-table-column prop="sequenceNo" label="序号" width="70" />
@@ -239,4 +261,7 @@ onMounted(load)
 .heading-actions { display:flex; gap:10px; align-items:center; flex-wrap:wrap; justify-content:flex-end; }
 .attachment-line { display:flex; flex-direction:column; align-items:flex-start; margin:4px 0; }
 .attachment-line small { color:var(--el-text-color-secondary); }
+.receipt-warning { margin:16px 0; }
+.receipt-warning p { margin:0 0 6px; }
+.receipt-warning ul { margin:0; padding-left:20px; }
 </style>

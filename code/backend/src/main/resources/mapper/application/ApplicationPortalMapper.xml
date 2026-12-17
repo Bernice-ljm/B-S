@@ -263,11 +263,12 @@
         LIMIT #{limit}
     </select>
     <select id="findEligibleReimbursementSources" resultType="edu.zju.approval.application.web.ReimbursementSourceOption">
-        SELECT a.id, a.application_no, a.application_type, a.title, a.submitted_at AS approved_at,
+        SELECT a.id, a.application_no, a.application_type, a.title,
                CASE a.application_type
                    WHEN 'PROCUREMENT' THEN pd.budget_minor
                    WHEN 'TRAVEL' THEN td.budget_minor
-               END AS source_budget_minor
+               END AS source_budget_minor,
+               a.submitted_at AS approved_at
         FROM applications a
         LEFT JOIN procurement_details pd ON pd.application_id = a.id
         LEFT JOIN travel_details td ON td.application_id = a.id
@@ -277,11 +278,12 @@
         ORDER BY a.submitted_at DESC, a.id DESC
     </select>
     <select id="findEligibleReimbursementSource" resultType="edu.zju.approval.application.web.ReimbursementSourceOption">
-        SELECT a.id, a.application_no, a.application_type, a.title, a.submitted_at AS approved_at,
+        SELECT a.id, a.application_no, a.application_type, a.title,
                CASE a.application_type
                    WHEN 'PROCUREMENT' THEN pd.budget_minor
                    WHEN 'TRAVEL' THEN td.budget_minor
-               END AS source_budget_minor
+               END AS source_budget_minor,
+               a.submitted_at AS approved_at
         FROM applications a
         LEFT JOIN procurement_details pd ON pd.application_id = a.id
         LEFT JOIN travel_details td ON td.application_id = a.id

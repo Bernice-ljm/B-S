@@ -82,12 +82,13 @@
     <select id="findReimbursementReceipts" resultType="edu.zju.approval.application.draft.ReimbursementReceipt">
         SELECT r.expense_item_id, r.attachment_id, r.reimbursement_id, r.receipt_no,
                a.uploader_id, a.original_name, a.mime_type, a.size_bytes, a.sha256,
-               a.created_at AS attachment_created_at
+               a.created_at AS attachment_created_at, u.full_name AS uploader_name
         FROM item_receipts r
         JOIN expense_items e
           ON e.id = r.expense_item_id
          AND e.reimbursement_id = r.reimbursement_id
         JOIN attachments a ON a.id = r.attachment_id
+        JOIN users u ON u.id = a.uploader_id
         WHERE r.reimbursement_id = #{applicationId}
         ORDER BY e.sequence_no ASC, r.attachment_id ASC
     </select>

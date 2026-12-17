@@ -10,6 +10,7 @@ import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -129,7 +130,7 @@ class ApplicationPortalEndToEndIntegrationTests {
     }
 
     private long createAndSubmitProcurement(Session session, String title) throws Exception {
-        JsonNode created = body(postJson("/api/applications/procurement", session, procurementJson(title)));
+        JsonNode created = body(postCreatedJson("/api/applications/procurement", session, procurementJson(title)));
         long id = created.get("id").asLong();
         postJson("/api/applications/" + id + "/submit", session,
                 "{\"expectedDraftVersion\":0,\"idempotencyKey\":\"" + UUID.randomUUID() + "\"}");
@@ -142,7 +143,7 @@ class ApplicationPortalEndToEndIntegrationTests {
         String request = "{\"title\":\"E2E custom\",\"templateVersionId\":" + version
                 + ",\"totalAmountMinor\":0,\"fields\":[{\"fieldId\":" + fieldId
                 + ",\"value\":\"培训申请\"}]}";
-        JsonNode created = body(postJson("/api/applications/custom", session, request));
+        JsonNode created = body(postCreatedJson("/api/applications/custom", session, request));
         long id = created.get("id").asLong();
         postJson("/api/applications/" + id + "/submit", session,
                 "{\"expectedDraftVersion\":0,\"idempotencyKey\":\"" + UUID.randomUUID() + "\"}");
@@ -196,10 +197,19 @@ class ApplicationPortalEndToEndIntegrationTests {
     }
 
     private MvcResult postJson(String path, Session session, String content) throws Exception {
+        return postJson(path, session, content, HttpStatus.OK);
+    }
+
+    private MvcResult postCreatedJson(String path, Session session, String content) throws Exception {
+        return postJson(path, session, content, HttpStatus.CREATED);
+    }
+
+    private MvcResult postJson(String path, Session session, String content, HttpStatus expectedStatus)
+            throws Exception {
         return mvc.perform(post(path).session(session.session).cookie(session.csrfCookie)
                         .header(session.csrfHeader, session.csrfToken)
                         .contentType(MediaType.APPLICATION_JSON).content(content))
-                .andExpect(status().isOk()).andReturn();
+                .andExpect(status().is(expectedStatus.value())).andReturn();
     }
 
     private void act(Session session, long taskId, String action, String comment) throws Exception {

@@ -5,6 +5,8 @@ import edu.zju.approval.application.domain.ApplicationType;
 import edu.zju.approval.application.draft.ExpenseItem;
 import edu.zju.approval.application.draft.ReimbursementBudgetPolicy;
 import edu.zju.approval.application.draft.ReimbursementReceipt;
+import edu.zju.approval.application.warning.DuplicateReceiptCheckView;
+import edu.zju.approval.application.warning.DuplicateReceiptWarningService;
 import edu.zju.approval.attachment.AttachmentBindingRequest;
 import edu.zju.approval.attachment.AttachmentService;
 import edu.zju.approval.auth.AuthenticatedUser;
@@ -13,6 +15,7 @@ import edu.zju.approval.workflow.submission.SubmitApplicationResult;
 import edu.zju.approval.workflow.submission.WorkflowSubmissionService;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Service;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.RoundingMode;
@@ -30,12 +33,22 @@ public class ApplicationPortalService {
     private final ApplicationPortalMapper mapper;
     private final WorkflowSubmissionService submissionService;
     private final AttachmentService attachmentService;
+    private final DuplicateReceiptWarningService duplicateReceiptWarnings;
+
+    @Autowired
+    public ApplicationPortalService(ApplicationPortalMapper mapper,
+                                    WorkflowSubmissionService submissionService,
+                                    AttachmentService attachmentService,
+                                    DuplicateReceiptWarningService duplicateReceiptWarnings) {
+        this.mapper = mapper; this.submissionService = submissionService;
+        this.attachmentService = attachmentService;
+        this.duplicateReceiptWarnings = duplicateReceiptWarnings;
+    }
 
     public ApplicationPortalService(ApplicationPortalMapper mapper,
                                     WorkflowSubmissionService submissionService,
                                     AttachmentService attachmentService) {
-        this.mapper = mapper; this.submissionService = submissionService;
-        this.attachmentService = attachmentService;
+        this(mapper, submissionService, attachmentService, null);
     }
 
     @Transactional
@@ -244,8 +257,9 @@ public class ApplicationPortalService {
             var detail = mapper.findReimbursementDetail(applicationId).orElseThrow(() ->
                     new ApplicationPortalException(ApplicationPortalException.Reason.PERSISTENCE_CONFLICT,
                             "reimbursement details are missing"));
+            List<ReimbursementReceipt> receiptRecords = mapper.findReimbursementReceipts(applicationId);
             var receiptsByExpense = new java.util.HashMap<Long, List<ReimbursementReceipt>>();
-            mapper.findReimbursementReceipts(applicationId).forEach(receipt ->
+            receiptRecords.forEach(receipt ->
                     receiptsByExpense.computeIfAbsent(receipt.expenseItemId(), ignored -> new java.util.ArrayList<>())
                             .add(receipt));
             var expenses = mapper.findExpenseItems(applicationId).stream().map(item ->
@@ -259,8 +273,12 @@ public class ApplicationPortalService {
             ReimbursementSourceOption source = detail.sourceApplicationId() == null ? null
                     : mapper.findEligibleReimbursementSource(header.applicantId(), detail.sourceApplicationId())
                     .orElse(null);
+            DuplicateReceiptCheckView duplicateReceiptCheck = duplicateReceiptWarnings == null
+                    ? DuplicateReceiptCheckView.available(List.of())
+                    : duplicateReceiptWarnings.check(applicationId, receiptRecords);
             reimbursement = new ReimbursementView(detail.explanation(), detail.sourceApplicationId(),
-                    detail.budgetPolicySnapshot(), detail.overBudgetReason(), source, expenses);
+                    detail.budgetPolicySnapshot(), detail.overBudgetReason(), source, expenses,
+                    duplicateReceiptCheck);
         }
         var fields = new LinkedHashMap<String, String>();
         mapper.findCustomFields(applicationId).forEach(field -> fields.put(field.label(), field.valueText()));

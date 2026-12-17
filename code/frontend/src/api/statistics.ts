@@ -104,3 +104,37 @@ export async function getPersonalStatistics(): Promise<PersonalStatisticsRespons
   const response = await http.get<PersonalStatisticsResponse>('/statistics/me')
   return response.data
 }
+
+export interface DepartmentStatisticsScope extends StatisticsScope {
+  departmentId: number
+  departmentCode: string
+  departmentName: string
+  childDepartmentsIncluded: boolean
+}
+
+export interface DepartmentApplicationOverview {
+  total: number
+  inApproval: number
+  approved: number
+  rejected: number
+  withdrawn: number
+}
+
+export interface DepartmentStatisticsResponse {
+  scope: DepartmentStatisticsScope
+  applications: DepartmentApplicationOverview
+  applicationTypes: DimensionCount[]
+  applicationStatuses: DimensionCount[]
+  approvedAmountMinor: string
+  monthlyTrend: MonthlyTrend[]
+}
+
+export async function getDepartmentStatistics(
+  from?: string,
+  to?: string,
+): Promise<DepartmentStatisticsResponse> {
+  const response = await http.get<DepartmentStatisticsResponse>('/statistics/department', {
+    params: from && to ? { from, to } : undefined,
+  })
+  return response.data
+}

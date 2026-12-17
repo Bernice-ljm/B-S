@@ -16,6 +16,7 @@ import edu.zju.approval.user.UserIdentityException;
 import edu.zju.approval.admin.AdminManagementException;
 import edu.zju.approval.attachment.AttachmentException;
 import edu.zju.approval.notification.NotificationException;
+import edu.zju.approval.statistics.DepartmentStatisticsException;
 import org.springframework.dao.DataAccessException;
 import org.springframework.web.multipart.MaxUploadSizeExceededException;
 
@@ -23,6 +24,16 @@ import java.time.Instant;
 
 @RestControllerAdvice
 public class GlobalExceptionHandler {
+
+    @ExceptionHandler(DepartmentStatisticsException.class)
+    ResponseEntity<ApiError> handleDepartmentStatistics(
+            DepartmentStatisticsException exception, HttpServletRequest request) {
+        HttpStatus status = exception.reason() == DepartmentStatisticsException.Reason.ACCESS_DENIED
+                ? HttpStatus.FORBIDDEN : HttpStatus.UNPROCESSABLE_ENTITY;
+        return ResponseEntity.status(status).body(new ApiError(
+                "DEPARTMENT_STATISTICS_" + exception.reason().name(), exception.getMessage(),
+                request.getRequestURI(), Instant.now()));
+    }
 
     @ExceptionHandler(NotificationException.class)
     ResponseEntity<ApiError> handleNotification(NotificationException exception, HttpServletRequest request) {

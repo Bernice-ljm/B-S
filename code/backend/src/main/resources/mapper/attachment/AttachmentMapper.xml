@@ -7,12 +7,12 @@
     </insert>
     <resultMap id="attachmentRecord" type="edu.zju.approval.attachment.AttachmentRecord">
         <constructor>
-            <arg column="id" javaType="long"/>
-            <arg column="uploader_id" javaType="long"/>
+            <arg column="id" javaType="_long"/>
+            <arg column="uploader_id" javaType="_long"/>
             <arg column="storage_key" javaType="java.lang.String"/>
             <arg column="original_name" javaType="java.lang.String"/>
             <arg column="mime_type" javaType="java.lang.String"/>
-            <arg column="size_bytes" javaType="long"/>
+            <arg column="size_bytes" javaType="_long"/>
             <arg column="sha256" javaType="java.lang.String"/>
             <arg column="created_at" javaType="java.time.LocalDateTime"/>
         </constructor>

@@ -36,7 +36,7 @@ public class ResourceAuthorizationService {
     }
 
     public boolean canDownloadAttachment(long attachmentId) {
-        return contextLoader.loadAttachmentContexts(attachmentId).stream()
-                .anyMatch(authorizationService::canDownloadAttachment);
+        var contexts = contextLoader.loadAttachmentContexts(attachmentId);
+        return contexts.size() == 1 && authorizationService.canDownloadAttachment(contexts.getFirst());
     }
 }

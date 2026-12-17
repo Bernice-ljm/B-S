@@ -59,6 +59,15 @@ class AttachmentServiceTests {
         verify(mapper, never()).deleteBind(anyLong(), anyLong());
     }
 
+    @Test void nonOwnerCannotLearnSubmittedApplicationAttachmentState() {
+        when(mapper.lockDraftTarget(10)).thenReturn(Optional.of(draft(8, ApplicationStatus.APPROVED)));
+        assertEquals(AttachmentException.Reason.ACCESS_DENIED, assertThrows(AttachmentException.class,
+                () -> service.bind(actor, 10, new AttachmentBindingRequest(20L,
+                        AttachmentBindingRequest.AttachmentPurpose.APPLICATION, null))).reason());
+        verify(mapper, never()).lockById(anyLong());
+        verify(mapper, never()).insertBind(anyLong(), anyLong(), anyString(), any());
+    }
+
     @Test void attachmentBoundToAnotherApplicationCannotBeCaptured() {
         when(mapper.lockDraftTarget(10)).thenReturn(Optional.of(draft(7, ApplicationStatus.DRAFT)));
         when(mapper.lockById(20)).thenReturn(Optional.of(attachment(20, 7)));

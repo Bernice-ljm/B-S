@@ -197,6 +197,11 @@ class AuthenticationIntegrationTests {
         mockMvc.perform(get("/api/applications").session(employeeSession))
                 .andExpect(status().isForbidden())
                 .andExpect(jsonPath("$.code").value("ACCESS_DENIED"));
+        mockMvc.perform(get("/api/notifications").session(employeeSession))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.total").value(0));
+        mockMvc.perform(get("/api/notifications"))
+                .andExpect(status().isUnauthorized());
     }
 
     @Test

@@ -60,6 +60,18 @@ export interface ApplicationDetails {
       receipts: Array<{ attachmentId: number; receiptNo: string | null; originalName: string
         mimeType: string; sizeBytes: number; uploaderName: string }>
     }>
+    duplicateReceiptCheck: {
+      available: boolean; message: string | null
+      warnings: Array<{
+        attachmentId: number
+        matchReasons: Array<'RECEIPT_NO_MATCH' | 'FILE_HASH_MATCH'>
+        candidateApplicationCount: number
+        candidates: Array<{
+          status: 'IN_APPROVAL' | 'APPROVED'; submittedAt: string
+          matchReasons: Array<'RECEIPT_NO_MATCH' | 'FILE_HASH_MATCH'>
+        }>
+      }>
+    }
   }
   customFields: Record<string, string | null>
   progress: ProgressItem[]; history: HistoryItem[]

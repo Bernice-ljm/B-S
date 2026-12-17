@@ -206,6 +206,8 @@ class ApplicationDraftRepositoryIntegrationTests {
                 .containsExactly("R-001", null);
         assertThat(draft.receipts()).extracting(ReimbursementReceipt::originalName)
                 .containsExactlyInAnyOrder("receipt-one.pdf", "receipt-two.pdf");
+        assertThat(draft.receipts()).extracting(ReimbursementReceipt::uploaderName)
+                .allSatisfy(name -> assertThat(name).isNotBlank());
     }
 
     @Test

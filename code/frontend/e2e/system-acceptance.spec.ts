@@ -44,10 +44,12 @@ async function createProcurement(page: Page, title: string) {
   await numbers.nth(5).fill('400')
   await page.locator('.el-date-editor input').nth(1).fill('2027-01-10')
   await page.getByPlaceholder('选择说明').nth(0).fill('最低报价')
+  await page.getByPlaceholder('采购链接').nth(0).fill('https://example.test/quote-a')
   await page.getByPlaceholder('供应商').nth(1).fill('供应商 B')
   await numbers.nth(6).fill('420')
   await page.locator('.el-date-editor input').nth(2).fill('2027-01-10')
   await page.getByPlaceholder('选择说明').nth(1).fill('备选报价')
+  await page.getByPlaceholder('采购链接').nth(1).fill('https://example.test/quote-b')
   let submits = 0
   page.on('request', request => {
     if (request.method() === 'POST' && request.url().includes('/submit')) submits += 1
@@ -65,7 +67,7 @@ async function createProcurement(page: Page, title: string) {
 async function approveCurrent(page: Page, action: '通过' | '驳回', opinion: string) {
   await page.getByPlaceholder('填写审批意见').fill(opinion)
   await page.getByRole('button', { name: action, exact: true }).click()
-  await page.getByRole('button', { name: action === '通过' ? '确认' : '确认' }).click()
+  await page.getByRole('dialog').getByRole('button', { name: 'OK' }).click()
   await expect(page.getByText('审批结果已保存')).toBeVisible()
 }
 
@@ -84,7 +86,7 @@ test('administrator approves a pending identity through the management UI', asyn
   await page.getByLabel('用户名').fill('admin.demo');await page.getByLabel('密码').fill(password);await page.getByRole('button',{name:'登录'}).click()
   await page.getByRole('link',{name:'身份审核'}).click();await expect(page).toHaveURL(/\/admin\/identity-reviews$/)
   await page.getByPlaceholder('用户名、姓名或邮箱').fill(username);await page.getByRole('button',{name:'查询'}).click()
-  await expect(page.getByText(username)).toBeVisible();await page.getByRole('button',{name:'详情'}).click()
+  await expect(page.getByText(username)).toBeVisible();await page.getByRole('row').filter({hasText:username}).getByRole('button',{name:'详情'}).click()
   await page.getByPlaceholder('审核原因（拒绝时必填）').fill('浏览器管理员审核通过');await page.getByRole('button',{name:'批准'}).click()
   await expect(page.getByText('已批准',{exact:true})).toBeVisible();await logout(page)
   await login(page,username);await expect(page.getByRole('link',{name:'我的申请'})).toBeVisible()
@@ -133,7 +135,8 @@ test('protected routes, CSRF, procurement approval and rejection', async ({ page
   })).status)
   expect(csrfStatus).toBe(403)
 
-  const approvedId = await createProcurement(page, `浏览器通过-${Date.now()}`)
+  const approvedTitle = `浏览器通过-${Date.now()}`
+  const approvedId = await createProcurement(page, approvedTitle)
   await expect(page.getByText('IN_APPROVAL').first()).toBeVisible()
   await expect(page.getByText('处理当前待办')).toHaveCount(0)
   await logout(page)
@@ -145,13 +148,13 @@ test('protected routes, CSRF, procurement approval and rejection', async ({ page
 
   await login(page, 'manager.rd')
   await page.goto('/tasks')
-  await page.getByRole('link', { name: '查看并处理' }).first().click()
+  await page.getByRole('row').filter({ hasText: approvedTitle }).getByRole('button', { name: '查看并处理' }).click()
   await approveCurrent(page, '通过', '部门浏览器验收通过')
   await logout(page)
 
   await login(page, 'finance.approver')
   await page.goto('/tasks')
-  await page.getByRole('link', { name: '查看并处理' }).first().click()
+  await page.getByRole('row').filter({ hasText: approvedTitle }).getByRole('button', { name: '查看并处理' }).click()
   await approveCurrent(page, '通过', '财务浏览器验收通过')
   await logout(page)
 
@@ -216,10 +219,11 @@ test('two-node published template activates frozen assignees in order', async ({
 
 test('network failure keeps server state and displays a recoverable error', async ({ page }) => {
   await login(page, 'employee.rd')
-  await page.route('**/api/applications/mine', route => route.abort('failed'))
+  const mineRequest = /\/api\/applications\/mine(?:\?|$)/
+  await page.route(mineRequest, route => route.abort('failed'))
   await page.goto('/applications')
   await expect(page.getByRole('alert')).toBeVisible()
-  await page.unroute('**/api/applications/mine')
+  await page.unroute(mineRequest)
   await page.reload()
   await expect(page.getByRole('button', { name: '新建申请' })).toBeVisible()
 })

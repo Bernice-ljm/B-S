@@ -28,6 +28,12 @@ const router = createRouter({
       component: () => import('@/views/PersonalStatisticsView.vue'),
     },
     {
+      path: '/statistics/department',
+      name: 'department-statistics',
+      component: () => import('@/views/DepartmentStatisticsView.vue'),
+      meta: { departmentManager: true },
+    },
+    {
       path: '/applications/new',
       name: 'new-application',
       component: () => import('@/views/NewApplicationView.vue'),
@@ -69,6 +75,7 @@ router.beforeEach(async (to) => {
   if (!to.meta.public && !authState.user) return { name: 'login', query: { redirect: to.fullPath } }
   if (authState.user?.status === 'PENDING_CONFIRMATION' && to.name !== 'profile') return { name: 'profile' }
   if (to.meta.admin && !authState.user?.roleKeys.includes('SYSTEM_ADMIN')) return { name: 'applications' }
+  if (to.meta.departmentManager && !authState.user?.roleKeys.includes('DEPARTMENT_MANAGER')) return { name: 'applications' }
   if ((to.name === 'login' || to.name === 'register') && authState.user) return { name: authState.user.status === 'ACTIVE' ? 'applications' : 'profile' }
   return true
 })

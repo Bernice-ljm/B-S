@@ -245,8 +245,10 @@ class WorkflowTaskActionIntegrationTests {
                         + "(?, 'two', 1, 'piece', 500, 500, 2)", applicationId, applicationId);
         long quote = Math.multiplyExact(applicationId, 10L);
         jdbc.update("INSERT INTO procurement_quotes (id, procurement_id, supplier_name, quote_total_minor, quoted_at, "
-                        + "is_selected, selection_reason) VALUES (?, ?, 'one', 1000, '2026-12-01', TRUE, 'best'), "
-                        + "(?, ?, 'two', 1100, '2026-12-01', FALSE, NULL)", quote, applicationId, quote + 1, applicationId);
+                        + "is_selected, selection_reason, purchase_url) "
+                        + "VALUES (?, ?, 'one', 1000, '2026-12-01', TRUE, 'best', 'https://example.test/one'), "
+                        + "(?, ?, 'two', 1100, '2026-12-01', FALSE, NULL, 'https://example.test/two')",
+                quote, applicationId, quote + 1, applicationId);
         jdbc.update("UPDATE procurement_details SET chosen_quote_id=? WHERE application_id=?", quote, applicationId);
         return submission.submit(2L, new SubmitApplicationCommand(applicationId, 0, "submit-" + applicationId));
     }

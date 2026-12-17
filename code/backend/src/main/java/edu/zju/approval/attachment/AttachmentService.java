@@ -104,7 +104,7 @@ public class AttachmentService {
             throw failure(AttachmentException.Reason.ALREADY_BOUND,
                     "attachment binding conflicted with another request");
         }
-        return view(attachment, purpose, request.quoteId());
+        return view(attachment, purpose, request.quoteId(), actor.fullName());
     }
 
     @Transactional
@@ -147,7 +147,7 @@ public class AttachmentService {
                 request.receiptNo() == null ? null : request.receiptNo().trim()) != 1) {
             throw failure(AttachmentException.Reason.PERSISTENCE_CONFLICT, "receipt binding could not be saved");
         }
-        return view(attachment, "RECEIPT", null);
+        return view(attachment, "RECEIPT", null, actor.fullName());
     }
 
     @Transactional
@@ -301,20 +301,21 @@ public class AttachmentService {
 
     private static void requireDraftOwner(AuthenticatedUser actor, AttachmentDraftTarget target) {
         requireActor(actor);
-        if (target.status() != edu.zju.approval.application.domain.ApplicationStatus.DRAFT) {
-            throw failure(AttachmentException.Reason.NOT_DRAFT, "attachments can only change on a draft");
-        }
         if (target.applicantId() != actor.userId()) {
             throw failure(AttachmentException.Reason.ACCESS_DENIED, "draft is not owned by the current user");
+        }
+        if (target.status() != edu.zju.approval.application.domain.ApplicationStatus.DRAFT) {
+            throw failure(AttachmentException.Reason.NOT_DRAFT, "attachments can only change on a draft");
         }
     }
     private static void requireActor(AuthenticatedUser actor) {
         if (actor == null) throw failure(AttachmentException.Reason.ACCESS_DENIED,
                 "authentication is required");
     }
-    private static AttachmentView view(AttachmentRecord attachment, String purpose, Long quoteId) {
+    private static AttachmentView view(AttachmentRecord attachment, String purpose, Long quoteId,
+                                       String uploaderName) {
         return new AttachmentView(attachment.id(), attachment.originalName(), attachment.mimeType(),
-                attachment.sizeBytes(), attachment.createdAt(), purpose, quoteId, null, null);
+                attachment.sizeBytes(), attachment.createdAt(), purpose, quoteId, null, uploaderName);
     }
     private void deleteStoredFileAfterRollback(String key) {
         if (!TransactionSynchronizationManager.isSynchronizationActive()) return;
