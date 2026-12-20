@@ -9,7 +9,7 @@ import { applicationsApi } from '@/api/applications'
 import { attachmentsApi } from '@/api/applications'
 import { authState } from '@/api/auth'
 import { readableHttpError } from '@/api/http'
-import type { ApplicationDetails } from '@/api/types'
+import type { ApplicationDetails, ProgressItem } from '@/api/types'
 
 const route = useRoute()
 const router = useRouter()
@@ -20,6 +20,21 @@ const acting = ref(false)
 const comment = ref('')
 const activeTask = computed(() => data.value?.progress.find(item =>
   item.taskStatus === 'PENDING' && item.assigneeId === authState.user?.userId))
+const nodeProgress = computed(() => {
+  const groups = new Map<number, { nodeId:number;nodeName:string;status:string;approvalMode:string;participants:ProgressItem[] }>()
+  for (const item of data.value?.progress || []) {
+    const group = groups.get(item.nodeId) || { nodeId:item.nodeId,nodeName:item.nodeName,status:item.status,
+      approvalMode:item.approvalMode,participants:[] }
+    group.participants.push(item); groups.set(item.nodeId,group)
+  }
+  return [...groups.values()]
+})
+const modeText=(mode:string)=>mode==='ALL'?'会签（全部同意）':mode==='ANY_ONE'?'或签（任一同意）':'单人审批'
+const progressDescription=(participants:ProgressItem[])=>participants.map(item=>{
+  const delegated=item.delegationId?`（由 ${item.initialAssigneeName || '原审批人'} 委托）`:''
+  const reminder=item.reminderCount>0?`，已催办 ${item.reminderCount} 次`:''
+  return `${item.assigneeName || '未分配'}${delegated}：${item.taskStatus || item.status}${item.opinion?`，意见：${item.opinion}`:''}${reminder}`
+}).join('；')
 const isApplicant = computed(() => data.value?.applicantId === authState.user?.userId)
 const terminal = computed(() => data.value && ['APPROVED','REJECTED','WITHDRAWN'].includes(data.value.status))
 const generalAttachments = computed(() => data.value?.attachments.filter(attachment =>
@@ -118,6 +133,9 @@ onMounted(load)
             <el-descriptions-item label="金额">{{ money(data.totalAmountMinor) }}</el-descriptions-item>
             <el-descriptions-item label="提交时间">{{ format(data.submittedAt) }}</el-descriptions-item>
             <el-descriptions-item label="流程状态">{{ data.workflowStatus || '尚未提交' }}</el-descriptions-item>
+            <el-descriptions-item v-if="data.sourceApplicationId" label="复制来源" :span="2">
+              <router-link :to="`/applications/${data.sourceApplicationId}`">原申请 #{{ data.sourceApplicationId }}</router-link>
+            </el-descriptions-item>
             <el-descriptions-item label="说明" :span="2">{{ data.remarks || '—' }}</el-descriptions-item>
           </el-descriptions>
           <template v-if="data.procurement">
@@ -237,9 +255,9 @@ onMounted(load)
           </template>
         </el-card>
         <el-card><template #header>流程进度</template>
-          <el-steps direction="vertical" :active="data.progress.filter(item=>item.status==='APPROVED'||item.status==='SKIPPED').length">
-            <el-step v-for="item in data.progress" :key="item.nodeId" :title="item.nodeName"
-              :description="`${item.assigneeName || '未分配'} · ${item.status}${item.opinion ? ' · '+item.opinion : ''}`" />
+          <el-steps direction="vertical" :active="nodeProgress.filter(item=>item.status==='APPROVED'||item.status==='SKIPPED').length">
+            <el-step v-for="item in nodeProgress" :key="item.nodeId" :title="`${item.nodeName} · ${modeText(item.approvalMode)}`"
+              :description="progressDescription(item.participants)" />
           </el-steps>
         </el-card>
       </div>

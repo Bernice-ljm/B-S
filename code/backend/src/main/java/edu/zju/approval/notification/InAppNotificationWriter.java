@@ -29,11 +29,34 @@ public class InAppNotificationWriter implements NotificationPublisher {
     @Transactional(propagation = Propagation.MANDATORY)
     public void applicationEvent(long recipientId, long applicationId, NotificationType type,
                                  String idempotencyKey) {
-        if (type == NotificationType.TASK_ASSIGNED) {
+        if (type == NotificationType.TASK_ASSIGNED || type == NotificationType.TASK_DELEGATED
+                || type == NotificationType.DELEGATION_CREATED || type == NotificationType.DELEGATION_REVOKED) {
             throw new IllegalArgumentException("task assignment notifications require a task id");
         }
         insert(recipientId, "APP:" + applicationId + ":" + type.name() + ":" + digest(idempotencyKey),
                 type, applicationId);
+    }
+
+    @Override
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void delegationEvent(long recipientId, long delegationId, NotificationType type) {
+        if (type != NotificationType.DELEGATION_CREATED && type != NotificationType.DELEGATION_REVOKED) {
+            throw new IllegalArgumentException("delegation notification type is invalid");
+        }
+        if (recipientId <= 0 || delegationId <= 0) {
+            throw new IllegalArgumentException("delegation notification identity is invalid");
+        }
+        jdbc.update("INSERT INTO notifications(recipient_id,event_key,notification_type,application_id,delegation_id) "
+                        + "VALUES(?,?,?,NULL,?) ON DUPLICATE KEY UPDATE id=LAST_INSERT_ID(id)",
+                recipientId, "DELEGATION:" + delegationId + ":" + type.name(), type.name(), delegationId);
+    }
+
+    @Override
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void taskDelegated(long recipientId, long applicationId, long taskId, long delegationId) {
+        if (delegationId <= 0) throw new IllegalArgumentException("delegation id is invalid");
+        insert(recipientId, "DELEGATED_TASK:" + delegationId + ":" + taskId,
+                NotificationType.TASK_DELEGATED, applicationId);
     }
 
     private void insert(long recipientId, String eventKey, NotificationType type, long applicationId) {

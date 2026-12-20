@@ -53,6 +53,25 @@
         WHERE r.reimbursement_id = #{applicationId}
         ORDER BY created_at, id
     </select>
+    <select id="countApplicationAttachments" resultType="long">
+        SELECT COUNT(*) FROM (
+            SELECT attachment_id FROM attachment_binds WHERE application_id = #{applicationId}
+            UNION ALL
+            SELECT attachment_id FROM item_receipts WHERE reimbursement_id = #{applicationId}
+        ) bound_attachments
+    </select>
+    <select id="sumApplicationAttachmentBytes" resultType="long">
+        SELECT COALESCE(SUM(a.size_bytes), 0) FROM attachments a
+        JOIN (
+            SELECT attachment_id FROM attachment_binds WHERE application_id = #{applicationId}
+            UNION ALL
+            SELECT attachment_id FROM item_receipts WHERE reimbursement_id = #{applicationId}
+        ) bound_attachments ON bound_attachments.attachment_id = a.id
+    </select>
+    <select id="countExpenseAttachments" resultType="long">
+        SELECT COUNT(*) FROM item_receipts
+        WHERE reimbursement_id = #{applicationId} AND expense_item_id = #{expenseItemId}
+    </select>
     <select id="lockDraftTarget" resultType="edu.zju.approval.attachment.AttachmentDraftTarget">
         SELECT id, applicant_id, status, application_type, template_version_id
         FROM applications WHERE id = #{applicationId} FOR UPDATE

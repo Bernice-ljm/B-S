@@ -66,6 +66,13 @@
             #{opinion}, #{fromAssigneeId}, #{toAssigneeId}, #{resultStatus}, #{requestKey}, #{createdAt}
         )
     </insert>
+    <insert id="insertDelegatedApprovalAudit">
+        INSERT INTO delegated_approval_audits(
+            approval_log_id, delegation_id, responsible_assignee_id, actual_actor_id
+        )
+        SELECT id, #{delegationId}, #{responsibleAssigneeId}, #{actualActorId}
+        FROM approval_logs WHERE idempotency_record_id = #{idempotencyRecordId}
+    </insert>
     <select id="lockAssigneeSnapshotsByNodeId" resultType="edu.zju.approval.workflow.write.LockedWorkflowAssigneeSnapshot">
         SELECT id, node_id, assignee_id, assignee_sequence_no, resolution_type,
                source_assignment_id, created_at
@@ -74,7 +81,7 @@
     </select>
     <select id="lockTasksByNodeId" resultType="edu.zju.approval.workflow.write.LockedWorkflowTask">
         SELECT id, node_id, assignee_snapshot_id, initial_assignee_id, assignee_id,
-               status, opinion, acted_at, transferred_from_id, created_at, updated_at
+               status, opinion, acted_at, transferred_from_id, delegation_id, created_at, updated_at
         FROM workflow_node_tasks WHERE node_id = #{nodeId} ORDER BY id ASC FOR UPDATE
     </select>
     <select id="lockIdempotencyRecord" resultType="edu.zju.approval.workflow.write.LockedIdempotencyRecord">
@@ -157,13 +164,16 @@
         SELECT t.id AS task_id, n.id AS node_id, i.id AS instance_id, a.id AS application_id,
                a.application_no, a.application_type, a.title,
                a.applicant_id, u.full_name AS applicant_name,
-               n.node_name, n.sequence_no, t.status AS task_status,
+               n.node_name, n.sequence_no, n.approval_mode, t.status AS task_status,
+               t.initial_assignee_id, original_user.full_name AS initial_assignee_name,
+               t.delegation_id, t.due_at, t.reminder_count, t.last_reminded_at,
                a.submitted_at, t.created_at AS task_created_at
         FROM workflow_node_tasks t
         JOIN workflow_instance_nodes n ON n.id = t.node_id
         JOIN workflow_instances i ON i.id = n.instance_id
         JOIN applications a ON a.id = i.application_id
         JOIN users u ON u.id = a.applicant_id
+        JOIN users original_user ON original_user.id = t.initial_assignee_id
         WHERE t.assignee_id = #{assigneeId} AND t.status = 'PENDING'
           AND n.status = 'PENDING' AND i.status = 'PENDING'
           AND a.status = 'IN_APPROVAL' AND i.current_node_id = n.id

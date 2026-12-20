@@ -2,6 +2,8 @@ package edu.zju.approval.attachment;
 
 import edu.zju.approval.authorization.ResourceAuthorizationService;
 import edu.zju.approval.auth.AuthenticatedUser;
+import edu.zju.approval.config.SystemConfigurationService;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
@@ -26,14 +28,24 @@ public class AttachmentService {
     private final LocalAttachmentStorage storage;
     private final ResourceAuthorizationService authorization;
     private final int cleanupLimit;
+    private final SystemConfigurationService systemConfiguration;
 
     public AttachmentService(AttachmentMapper mapper, LocalAttachmentStorage storage,
                              ResourceAuthorizationService authorization,
                              @Value("${app.storage.cleanup-batch-size:100}") int cleanupLimit) {
+        this(mapper, storage, authorization, cleanupLimit, null);
+    }
+
+    @Autowired
+    public AttachmentService(AttachmentMapper mapper, LocalAttachmentStorage storage,
+                             ResourceAuthorizationService authorization,
+                             @Value("${app.storage.cleanup-batch-size:100}") int cleanupLimit,
+                             SystemConfigurationService systemConfiguration) {
         this.mapper = mapper;
         this.storage = storage;
         this.authorization = authorization;
         this.cleanupLimit = Math.max(1, Math.min(cleanupLimit, 500));
+        this.systemConfiguration = systemConfiguration;
     }
 
     @Transactional
@@ -94,6 +106,7 @@ public class AttachmentService {
             throw failure(AttachmentException.Reason.ALREADY_BOUND,
                     "attachment is already bound to an application");
         }
+        requireWithinApplicationLimits(applicationId, attachment.sizeBytes());
         try {
             if (mapper.insertBind(applicationId, attachment.id(), purpose, request.quoteId()) != 1) {
                 throw failure(AttachmentException.Reason.PERSISTENCE_CONFLICT,
@@ -143,6 +156,12 @@ public class AttachmentService {
                 "attachment is not owned by the current user");
         if (!mapper.findBoundApplicationIds(attachment.id()).isEmpty()) throw failure(
                 AttachmentException.Reason.ALREADY_BOUND, "attachment is already bound to an application");
+        requireWithinApplicationLimits(applicationId, attachment.sizeBytes());
+        if (mapper.countExpenseAttachments(applicationId, request.expenseItemId())
+                >= settings().maxAttachmentsPerExpense()) {
+            throw failure(AttachmentException.Reason.LIMIT_EXCEEDED,
+                    "expense attachment count exceeds the configured limit");
+        }
         if (mapper.insertReceipt(applicationId, request.expenseItemId(), attachment.id(),
                 request.receiptNo() == null ? null : request.receiptNo().trim()) != 1) {
             throw failure(AttachmentException.Reason.PERSISTENCE_CONFLICT, "receipt binding could not be saved");
@@ -187,7 +206,25 @@ public class AttachmentService {
     @Transactional
     public void copyApplicationAttachments(long sourceApplicationId, long targetApplicationId,
                                            long targetUploaderId, java.util.Map<Long, Long> quoteIds) {
-        for (AttachmentCopySource source : mapper.findCopySources(sourceApplicationId)) {
+        List<AttachmentCopySource> sources = mapper.findCopySources(sourceApplicationId);
+        var limits = settings();
+        long totalBytes;
+        try { totalBytes = sources.stream().mapToLong(AttachmentCopySource::sizeBytes).reduce(0, Math::addExact); }
+        catch (ArithmeticException ex) { throw failure(AttachmentException.Reason.LIMIT_EXCEEDED,
+                "copied attachment total exceeds the configured limit"); }
+        if (sources.size() > limits.maxAttachmentsPerApplication()
+                || totalBytes > limits.maxAttachmentTotalBytes()) {
+            throw failure(AttachmentException.Reason.LIMIT_EXCEEDED,
+                    "copied attachments exceed the configured application limit");
+        }
+        var expenseCounts = sources.stream().filter(source -> "RECEIPT".equals(source.purpose()))
+                .collect(java.util.stream.Collectors.groupingBy(AttachmentCopySource::expenseSequence,
+                        java.util.stream.Collectors.counting()));
+        if (expenseCounts.values().stream().anyMatch(count -> count > limits.maxAttachmentsPerExpense())) {
+            throw failure(AttachmentException.Reason.LIMIT_EXCEEDED,
+                    "copied receipts exceed the configured expense limit");
+        }
+        for (AttachmentCopySource source : sources) {
             String copiedKey;
             try { copiedKey = storage.copy(source.storageKey(), source.sizeBytes(), source.sha256()); }
             catch (IOException ex) { throw failure(AttachmentException.Reason.STORAGE_UNAVAILABLE,
@@ -311,6 +348,25 @@ public class AttachmentService {
     private static void requireActor(AuthenticatedUser actor) {
         if (actor == null) throw failure(AttachmentException.Reason.ACCESS_DENIED,
                 "authentication is required");
+    }
+    private void requireWithinApplicationLimits(long applicationId, long additionalBytes) {
+        var limits = settings();
+        if (mapper.countApplicationAttachments(applicationId) >= limits.maxAttachmentsPerApplication()) {
+            throw failure(AttachmentException.Reason.LIMIT_EXCEEDED,
+                    "application attachment count exceeds the configured limit");
+        }
+        long total;
+        try { total = Math.addExact(mapper.sumApplicationAttachmentBytes(applicationId), additionalBytes); }
+        catch (ArithmeticException ex) { throw failure(AttachmentException.Reason.LIMIT_EXCEEDED,
+                "application attachment total exceeds the configured limit"); }
+        if (total > limits.maxAttachmentTotalBytes()) {
+            throw failure(AttachmentException.Reason.LIMIT_EXCEEDED,
+                    "application attachment total exceeds the configured limit");
+        }
+    }
+    private SystemConfigurationService.Settings settings() {
+        return systemConfiguration == null
+                ? SystemConfigurationService.Settings.defaults() : systemConfiguration.current();
     }
     private static AttachmentView view(AttachmentRecord attachment, String purpose, Long quoteId,
                                        String uploaderName) {

@@ -16,6 +16,7 @@ import edu.zju.approval.workflow.definition.ApproverRuleDefinition;
 import edu.zju.approval.workflow.definition.ConditionFieldDefinition;
 import edu.zju.approval.workflow.definition.ConditionRuleSource;
 import edu.zju.approval.workflow.definition.DirectUserRule;
+import edu.zju.approval.workflow.definition.DirectUsersRule;
 import edu.zju.approval.workflow.definition.FixedDepartmentDutyRule;
 import edu.zju.approval.workflow.definition.FixedWorkflowNodeReference;
 import edu.zju.approval.workflow.definition.FixedWorkflowVersionReference;
@@ -67,6 +68,7 @@ public final class WorkflowSnapshotCodec {
     private static final Set<String> APPLICANT_DUTY_FIELDS = Set.of("type", "dutyKey");
     private static final Set<String> FIXED_DUTY_FIELDS = Set.of("type", "departmentCode", "dutyKey");
     private static final Set<String> DIRECT_USER_FIELDS = Set.of("type", "userId");
+    private static final Set<String> DIRECT_USERS_FIELDS = Set.of("type", "userIds");
     private static final Set<String> CONDITION_DOCUMENT_FIELDS = Set.of("schemaVersion", "root");
     private static final Set<String> CONDITION_ALWAYS_FIELDS = Set.of("type");
     private static final Set<String> CONDITION_COMPOSITE_FIELDS = Set.of("type", "conditions");
@@ -339,6 +341,11 @@ public final class WorkflowSnapshotCodec {
                 value.put("type", "DIRECT_USER");
                 value.put("userId", direct.userId());
             }
+            case DirectUsersRule direct -> {
+                value.put("type", "DIRECT_USERS");
+                ArrayNode ids = value.putArray("userIds");
+                direct.userIds().forEach(ids::add);
+            }
         }
         return value;
     }
@@ -358,6 +365,26 @@ public final class WorkflowSnapshotCodec {
             case "DIRECT_USER" -> {
                 exactFields(value, DIRECT_USER_FIELDS, type + " rule");
                 yield new DirectUserRule(positiveLong(value, "userId"));
+            }
+            case "DIRECT_USERS" -> {
+                exactFields(value, DIRECT_USERS_FIELDS, type + " rule");
+                JsonNode ids = value.get("userIds");
+                if (ids == null || !ids.isArray()) {
+                    throw failure(Reason.STRUCTURE, "DIRECT_USERS userIds must be an array");
+                }
+                var userIds = new ArrayList<Long>();
+                for (JsonNode id : ids) {
+                    if (!id.isIntegralNumber() || !id.canConvertToLong() || id.longValue() <= 0) {
+                        throw failure(Reason.STRUCTURE,
+                                "DIRECT_USERS userIds must contain positive integers");
+                    }
+                    userIds.add(id.longValue());
+                }
+                try {
+                    yield new DirectUsersRule(userIds);
+                } catch (IllegalArgumentException exception) {
+                    throw failure(Reason.SEMANTIC_VALIDATION, exception.getMessage());
+                }
             }
             default -> throw failure(Reason.UNSUPPORTED_TYPE, "unknown approver rule type: " + type);
         };

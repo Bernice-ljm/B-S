@@ -26,6 +26,10 @@ public interface WorkflowWriteMapper {
     int insertWorkflowNode(CreateWorkflowNodeCommand command);
     int insertAssigneeSnapshot(CreateAssigneeSnapshotCommand command);
     int insertApprovalLog(CreateApprovalLogCommand command);
+    int insertDelegatedApprovalAudit(@Param("idempotencyRecordId") long idempotencyRecordId,
+                                     @Param("delegationId") long delegationId,
+                                     @Param("responsibleAssigneeId") long responsibleAssigneeId,
+                                     @Param("actualActorId") long actualActorId);
     int updateApplicationStatus(@Param("id") long id, @Param("expectedStatus") ApplicationStatus expectedStatus,
             @Param("expectedRowVersion") int expectedRowVersion, @Param("targetStatus") ApplicationStatus targetStatus,
             @Param("submittedAt") LocalDateTime submittedAt, @Param("occurredAt") LocalDateTime occurredAt);

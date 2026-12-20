@@ -10,6 +10,7 @@ import edu.zju.approval.workflow.runtime.WorkflowNode;
 import edu.zju.approval.workflow.runtime.WorkflowNodeStatus;
 import edu.zju.approval.workflow.runtime.WorkflowTask;
 import edu.zju.approval.workflow.runtime.WorkflowTaskStatus;
+import edu.zju.approval.workflow.runtime.WorkflowNodeOutcomeAggregator;
 import edu.zju.approval.workflow.snapshot.WorkflowSnapshotCodec;
 import edu.zju.approval.workflow.write.CreateApprovalLogCommand;
 import edu.zju.approval.workflow.write.CreateIdempotencyRecordCommand;
@@ -117,17 +118,27 @@ public class WorkflowTaskActionService {
                 "claimed idempotency record is missing")), command, requestHash);
         WorkflowTaskStatus taskTarget = command.action() == TaskAction.APPROVE
                 ? WorkflowTaskStatus.APPROVED : WorkflowTaskStatus.REJECTED;
-        WorkflowNodeStatus nodeTarget = command.action() == TaskAction.APPROVE
-                ? WorkflowNodeStatus.APPROVED : WorkflowNodeStatus.REJECTED;
+        var decision = new WorkflowNodeOutcomeAggregator().decide(current.approvalMode(), current.status(),
+                currentTasks.stream().map(WorkflowTaskActionService::runtimeTask).toList(),
+                task.id(), taskTarget);
+        WorkflowNodeStatus nodeTarget = decision.targetStatus();
         requireOne(mapper.updateTaskStatus(task.id(), current.id(), actorId, WorkflowTaskStatus.PENDING,
                 taskTarget, command.comment(), databaseTime), "current task");
-        requireOne(mapper.updateNodeStatus(current.id(), instance.id(), WorkflowNodeStatus.PENDING,
-                nodeTarget, databaseTime), "current node");
+        for (Long cancelledTaskId : decision.pendingTaskIdsToCancel()) {
+            requireOne(mapper.cancelTask(cancelledTaskId, current.id(), databaseTime),
+                    "remaining current-node task cancellation");
+        }
+        if (nodeTarget != WorkflowNodeStatus.PENDING) {
+            requireOne(mapper.updateNodeStatus(current.id(), instance.id(), WorkflowNodeStatus.PENDING,
+                    nodeTarget, databaseTime), "current node");
+        }
 
         Long nextNodeId = null;
         Long nextTaskId = null;
         ApplicationStatus resultStatus;
-        if (command.action() == TaskAction.REJECT) {
+        if (nodeTarget == WorkflowNodeStatus.PENDING) {
+            resultStatus = ApplicationStatus.IN_APPROVAL;
+        } else if (nodeTarget == WorkflowNodeStatus.REJECTED) {
             cancelWaitingNodes(instance.id(), nodes, current, databaseTime);
             requireOne(mapper.updateWorkflowInstance(instance.id(), WorkflowInstanceStatus.PENDING,
                     instance.rowVersion(), WorkflowInstanceStatus.REJECTED, null, databaseTime, databaseTime),
@@ -150,22 +161,24 @@ public class WorkflowTaskActionService {
                         "approved application");
                 resultStatus = ApplicationStatus.APPROVED;
             } else {
-                var assignee = requireNextAssigneeSnapshot(next);
+                var assignees = requireNextAssigneeSnapshots(next);
                 if (!mapper.lockTasksByNodeId(next.id()).isEmpty()) {
                     throw failure(Reason.NEXT_TASK_ALREADY_EXISTS, "next node already has a task");
                 }
-                validateActivationContract(next, assignee, databaseTime);
-                var nextTask = new CreateWorkflowTaskCommand(next.id(), assignee.id(), assignee.assigneeId());
-                requireOne(mapper.insertTask(nextTask), "next workflow task");
-                requireGenerated(nextTask.getId(), "next workflow task");
-                notifications.taskAssigned(assignee.assigneeId(), application.id(), nextTask.getId());
+                for (var assignee : assignees) {
+                    validateActivationContract(next, assignee, databaseTime);
+                    var nextTask = new CreateWorkflowTaskCommand(next.id(), assignee.id(), assignee.assigneeId());
+                    requireOne(mapper.insertTask(nextTask), "next workflow task");
+                    requireGenerated(nextTask.getId(), "next workflow task");
+                    notifications.taskAssigned(assignee.assigneeId(), application.id(), nextTask.getId());
+                    if (nextTaskId == null) nextTaskId = nextTask.getId();
+                }
                 requireOne(mapper.updateNodeStatus(next.id(), instance.id(), WorkflowNodeStatus.WAITING,
                         WorkflowNodeStatus.PENDING, null), "next workflow node activation");
                 requireOne(mapper.updateWorkflowInstance(instance.id(), WorkflowInstanceStatus.PENDING,
                         instance.rowVersion(), WorkflowInstanceStatus.PENDING, next.id(), null, databaseTime),
                         "workflow current node advancement");
                 nextNodeId = next.id();
-                nextTaskId = nextTask.getId();
                 resultStatus = ApplicationStatus.IN_APPROVAL;
             }
         }
@@ -175,6 +188,12 @@ public class WorkflowTaskActionService {
         requireOne(mapper.insertApprovalLog(new CreateApprovalLogCommand(application.id(), instance.id(), current.id(), task.id(),
                 idempotency.getId(), actorId, ApprovalAction.valueOf(command.action().name()), command.comment(),
                 null, null, resultStatus, command.idempotencyKey(), databaseTime)), "approval log");
+        if (task.delegationId() != null) {
+            requireOne(mapper.insertDelegatedApprovalAudit(idempotency.getId(), task.delegationId(),
+                    task.initialAssigneeId(), actorId), "delegated approval audit");
+            notifications.applicationEvent(task.initialAssigneeId(), application.id(),
+                    NotificationType.DELEGATED_APPROVAL_COMPLETED, command.idempotencyKey());
+        }
         if (resultStatus == ApplicationStatus.REJECTED) {
             notifications.applicationEvent(application.applicantId(), application.id(),
                     NotificationType.APPLICATION_REJECTED, command.idempotencyKey());
@@ -312,20 +331,32 @@ public class WorkflowTaskActionService {
         }
     }
 
-    private LockedWorkflowAssigneeSnapshot requireNextAssigneeSnapshot(LockedWorkflowNode node) {
+    private List<LockedWorkflowAssigneeSnapshot> requireNextAssigneeSnapshots(LockedWorkflowNode node) {
         List<LockedWorkflowAssigneeSnapshot> snapshots = mapper.lockAssigneeSnapshotsByNodeId(node.id());
-        if (snapshots.size() != 1) {
-            throw failure(Reason.ASSIGNEE_SNAPSHOT_INVALID, "next node must have exactly one assignee snapshot");
+        int minimum = node.approvalMode() == edu.zju.approval.workflow.runtime.ApprovalMode.SINGLE ? 1 : 2;
+        if (snapshots.size() < minimum
+                || (node.approvalMode() == edu.zju.approval.workflow.runtime.ApprovalMode.SINGLE
+                && snapshots.size() != 1)) {
+            throw failure(Reason.ASSIGNEE_SNAPSHOT_INVALID,
+                    "next node assignee cardinality does not match its approval mode");
         }
-        return snapshots.getFirst();
+        return snapshots.stream().sorted(Comparator.comparingInt(
+                LockedWorkflowAssigneeSnapshot::assigneeSequenceNo)).toList();
     }
 
     private void requireCurrentAssigneeSnapshot(LockedWorkflowNode node, LockedWorkflowTask task) {
         List<LockedWorkflowAssigneeSnapshot> snapshots = mapper.lockAssigneeSnapshotsByNodeId(node.id());
-        if (snapshots.size() != 1 || snapshots.getFirst().id() != task.assigneeSnapshotId()
-                || snapshots.getFirst().assigneeId() != task.initialAssigneeId()) {
+        boolean match = snapshots.stream().anyMatch(snapshot -> snapshot.id() == task.assigneeSnapshotId()
+                && snapshot.assigneeId() == task.initialAssigneeId());
+        if (!match || snapshots.size() != mapper.lockTasksByNodeId(node.id()).size()) {
             throw failure(Reason.ASSIGNEE_SNAPSHOT_INVALID, "current task does not match its frozen assignee snapshot");
         }
+    }
+
+    private static WorkflowTask runtimeTask(LockedWorkflowTask task) {
+        return new WorkflowTask(task.id(), task.nodeId(), task.assigneeSnapshotId(),
+                task.initialAssigneeId(), task.assigneeId(), task.status(), task.opinion(),
+                task.actedAt(), task.transferredFromId(), task.createdAt(), task.updatedAt());
     }
 
     private static void requireRelation(WorkflowTaskRelation located, LockedApplication application,
@@ -356,8 +387,8 @@ public class WorkflowTaskActionService {
             throw failure(Reason.WORKFLOW_NOT_PENDING, "application workflow is not pending");
         }
         if (!Objects.equals(instance.currentNodeId(), node.id()) || node.status() != WorkflowNodeStatus.PENDING
-                || task.status() != WorkflowTaskStatus.PENDING || tasks.size() != 1) {
-            throw failure(Reason.TASK_NOT_ACTIONABLE, "task is not the unique current pending task");
+                || task.status() != WorkflowTaskStatus.PENDING || tasks.isEmpty()) {
+            throw failure(Reason.TASK_NOT_ACTIONABLE, "task is not a current pending task");
         }
     }
 

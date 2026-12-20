@@ -153,17 +153,18 @@ public class WorkflowSubmissionService {
             requireGenerated(node.getId(), "workflow node");
             if (!plannedNode.applicable()) continue;
 
-            var assignee = new CreateAssigneeSnapshotCommand(node.getId(), plannedNode.approver());
-            requireOne(mapper.insertAssigneeSnapshot(assignee), "assignee snapshot");
-            requireGenerated(assignee.getId(), "assignee snapshot");
-            if (plannedNode.firstApplicable()) {
+            for (var approver : plannedNode.approvers()) {
+                var assignee = new CreateAssigneeSnapshotCommand(node.getId(), approver);
+                requireOne(mapper.insertAssigneeSnapshot(assignee), "assignee snapshot");
+                requireGenerated(assignee.getId(), "assignee snapshot");
+                if (!plannedNode.firstApplicable()) continue;
                 var task = new CreateWorkflowTaskCommand(node.getId(), assignee.getId(),
-                        plannedNode.approver().userId());
+                        approver.userId());
                 requireOne(mapper.insertTask(task), "first workflow task");
                 requireGenerated(task.getId(), "first workflow task");
-                notifications.taskAssigned(plannedNode.approver().userId(), command.applicationId(), task.getId());
+                notifications.taskAssigned(approver.userId(), command.applicationId(), task.getId());
                 currentNodeId = node.getId();
-                currentTaskId = task.getId();
+                if (currentTaskId == 0) currentTaskId = task.getId();
             }
         }
         if (currentNodeId <= 0 || currentTaskId <= 0) {

@@ -16,6 +16,10 @@ public interface AttachmentMapper {
     List<Long> findBoundApplicationIds(@Param("id") long id);
     int hasAnyReference(@Param("id") long id);
     List<AttachmentView> findByApplication(@Param("applicationId") long applicationId);
+    long countApplicationAttachments(@Param("applicationId") long applicationId);
+    long sumApplicationAttachmentBytes(@Param("applicationId") long applicationId);
+    long countExpenseAttachments(@Param("applicationId") long applicationId,
+                                 @Param("expenseItemId") long expenseItemId);
     Optional<AttachmentDraftTarget> lockDraftTarget(@Param("applicationId") long applicationId);
     Optional<Long> findQuoteInApplication(@Param("applicationId") long applicationId,
                                           @Param("quoteId") long quoteId);

@@ -253,6 +253,7 @@ public class ApplicationPortalService {
                     detail.transportMode(), detail.transportModeNote(),
                     mapper.findTravelCompanions(applicationId));
         }
+        Long copiedFromApplicationId = header.copiedFromApplicationId();
         if (header.applicationType() == ApplicationType.REIMBURSEMENT) {
             var detail = mapper.findReimbursementDetail(applicationId).orElseThrow(() ->
                     new ApplicationPortalException(ApplicationPortalException.Reason.PERSISTENCE_CONFLICT,
@@ -284,7 +285,7 @@ public class ApplicationPortalService {
         mapper.findCustomFields(applicationId).forEach(field -> fields.put(field.label(), field.valueText()));
         return new ApplicationDetails(header.id(), header.applicantId(), header.applicationNo(), header.applicationType(),
                 header.title(), header.remarks(), header.totalAmountMinor(),
-                header.templateVersionId(), header.sourceApplicationId(),
+                header.templateVersionId(), copiedFromApplicationId,
                 header.status(), header.rowVersion(),
                 header.applicantName(), header.departmentName(), header.submittedAt(), header.createdAt(),
                 header.workflowStatus(), procurement, travel, reimbursement, fields, mapper.findProgress(applicationId),

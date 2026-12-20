@@ -5,10 +5,12 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 
 import java.util.Set;
+import java.util.ArrayList;
 
 public class ApproverRuleJsonParser {
     private static final Set<String> DUTY_FIELDS = Set.of("schemaVersion", "type");
     private static final Set<String> DIRECT_FIELDS = Set.of("schemaVersion", "type", "userId");
+    private static final Set<String> DIRECT_USERS_FIELDS = Set.of("schemaVersion", "type", "userIds");
     private final ObjectMapper objectMapper;
 
     @SuppressWarnings("deprecation")
@@ -50,6 +52,28 @@ public class ApproverRuleJsonParser {
                         fail("DIRECT_USER requires reserved duty_key DIRECT_USER");
                     }
                     yield new DirectUserRule(userId.longValue());
+                }
+                case "DIRECT_USERS" -> {
+                    exactFields(root, DIRECT_USERS_FIELDS);
+                    JsonNode userIds = root.get("userIds");
+                    if (userIds == null || !userIds.isArray()) {
+                        fail("DIRECT_USERS userIds must be an array");
+                    }
+                    var ids = new ArrayList<Long>();
+                    for (JsonNode userId : userIds) {
+                        if (!userId.isIntegralNumber() || !userId.canConvertToLong() || userId.longValue() <= 0) {
+                            fail("DIRECT_USERS userIds must contain positive integers");
+                        }
+                        ids.add(userId.longValue());
+                    }
+                    if (!DirectUsersRule.RESERVED_DUTY_KEY.equals(dutyKey)) {
+                        fail("DIRECT_USERS requires reserved duty_key DIRECT_USERS");
+                    }
+                    try {
+                        yield new DirectUsersRule(ids);
+                    } catch (IllegalArgumentException exception) {
+                        throw failure(exception.getMessage(), exception);
+                    }
                 }
                 default -> throw failure("unknown assignee rule type: " + type, null);
             };

@@ -1,7 +1,7 @@
 spring:
   flyway:
     locations: classpath:db/migration
-    target: "8"
+    target: "10"
   autoconfigure:
     exclude:
       - org.springframework.boot.autoconfigure.jdbc.DataSourceAutoConfiguration

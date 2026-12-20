@@ -20,8 +20,11 @@ export interface ApplicationSummary {
 }
 export interface ProgressItem {
   nodeId: number; sequenceNo: number; nodeName: string; status: string
+  approvalMode: 'SINGLE' | 'ALL' | 'ANY_ONE'
+  initialAssigneeId: number | null; initialAssigneeName: string | null
   assigneeId: number | null; assigneeName: string | null; taskId: number | null; taskStatus: string | null
-  opinion: string | null; actedAt: string | null
+  opinion: string | null; actedAt: string | null; delegationId: number | null
+  dueAt: string | null; reminderCount: number; lastRemindedAt: string | null
 }
 export interface HistoryItem {
   id: number; action: string; actorName: string; nodeName: string | null
@@ -114,7 +117,10 @@ export interface PendingTask {
   taskId: number; nodeId: number; instanceId: number; applicationId: number
   applicationNo: string; applicationType: string; title: string
   applicantId: number; applicantName: string; nodeName: string
-  sequenceNo: number; taskStatus: 'PENDING'; submittedAt: string; taskCreatedAt: string
+  sequenceNo: number; approvalMode: 'SINGLE' | 'ALL' | 'ANY_ONE'; taskStatus: 'PENDING'
+  initialAssigneeId: number; initialAssigneeName: string; delegationId: number | null
+  dueAt: string | null; reminderCount: number; lastRemindedAt: string | null
+  submittedAt: string; taskCreatedAt: string
 }
 export interface HandledTask {
   taskId: number; nodeId: number; instanceId: number; applicationId: number

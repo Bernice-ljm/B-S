@@ -74,17 +74,21 @@ public final class SubmissionDraftValidator {
                 || selected.getFirst().selectionReason().isBlank())) {
             throw invalid("PROCUREMENT_NON_LOWEST_REASON_REQUIRED", "non-lowest quote requires a reason");
         }
-        Set<Long> quotesWithAttachments = new HashSet<>();
+        Set<Long> quotesWithScreenshots = new HashSet<>();
         draft.attachments().stream()
                 .filter(binding -> binding.purpose()
                         == edu.zju.approval.application.draft.AttachmentPurpose.QUOTE)
                 .filter(binding -> binding.quoteId() != null)
-                .forEach(binding -> quotesWithAttachments.add(binding.quoteId()));
+                .filter(binding -> Set.of("image/jpeg", "image/png").contains(binding.mimeType()))
+                .forEach(binding -> quotesWithScreenshots.add(binding.quoteId()));
         for (var quote : draft.quotes()) {
-            if ((quote.purchaseUrl() == null || quote.purchaseUrl().isBlank())
-                    && !quotesWithAttachments.contains(quote.id())) {
+            if (quote.purchaseUrl() == null || quote.purchaseUrl().isBlank()) {
                 throw invalid("PROCUREMENT_QUOTE_EVIDENCE_REQUIRED",
-                        "each quote requires a purchase URL or quote attachment");
+                        "each online quote requires a purchase URL");
+            }
+            if (!quotesWithScreenshots.contains(quote.id())) {
+                throw invalid("PROCUREMENT_QUOTE_SCREENSHOT_REQUIRED",
+                        "each online quote requires a JPEG or PNG screenshot");
             }
         }
     }

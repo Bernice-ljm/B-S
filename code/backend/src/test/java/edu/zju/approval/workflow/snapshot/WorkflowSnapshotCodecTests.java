@@ -9,6 +9,7 @@ import edu.zju.approval.workflow.definition.ApplicantDepartmentDutyRule;
 import edu.zju.approval.workflow.definition.ConditionFieldDefinition;
 import edu.zju.approval.workflow.definition.DefaultFixedWorkflowRegistry;
 import edu.zju.approval.workflow.definition.DirectUserRule;
+import edu.zju.approval.workflow.definition.DirectUsersRule;
 import edu.zju.approval.workflow.definition.FixedDepartmentDutyRule;
 import edu.zju.approval.workflow.definition.JsonConditionRuleSource;
 import edu.zju.approval.workflow.definition.TemplateWorkflowNodeReference;
@@ -28,6 +29,15 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 class WorkflowSnapshotCodecTests {
+    @Test
+    void roundTripsOrderedMultiApproverRule() {
+        var definition = new WorkflowPlanDefinition(new TemplateWorkflowVersionReference(10, 20, 3),
+                ApplicationType.CUSTOM, List.of(node(31, 1, "会签", ApprovalMode.ALL,
+                new DirectUsersRule(List.of(41L, 42L)), AlwaysCondition.INSTANCE)), Map.of());
+        var snapshot = codec.freezeDefinition(definition, Instant.parse("2026-07-01T00:00:00Z"));
+        assertThat(codec.readDefinition(codec.writeDefinition(snapshot)).definition().nodes().getFirst().approverRule())
+                .isEqualTo(new DirectUsersRule(List.of(41L, 42L)));
+    }
     private static final Instant EFFECTIVE_AT = Instant.parse("2026-12-04T08:30:15.123Z");
 
     private final ObjectMapper objectMapper = new ObjectMapper().findAndRegisterModules();

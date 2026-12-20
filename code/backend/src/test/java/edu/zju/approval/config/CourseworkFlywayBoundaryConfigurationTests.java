@@ -12,7 +12,7 @@ class CourseworkFlywayBoundaryConfigurationTests {
         Flyway flyway = Flyway.configure()
                 .dataSource("jdbc:mysql://127.0.0.1:1/not_connected", "unused", "unused")
                 .locations(CourseworkFlywayBoundaryConfiguration.COURSEWORK_LOCATION)
-                .target("8")
+                .target("10")
                 .load();
 
         assertThatCode(() -> CourseworkFlywayBoundaryConfiguration.validateCourseworkBoundary(flyway))
@@ -20,7 +20,7 @@ class CourseworkFlywayBoundaryConfigurationTests {
     }
 
     @Test
-    void rejectsAnOverriddenTargetBeforeMigration() {
+    void rejectsDeferredV9AsTargetBeforeMigration() {
         Flyway flyway = Flyway.configure()
                 .dataSource("jdbc:mysql://127.0.0.1:1/not_connected", "unused", "unused")
                 .locations(CourseworkFlywayBoundaryConfiguration.COURSEWORK_LOCATION)
@@ -33,11 +33,37 @@ class CourseworkFlywayBoundaryConfigurationTests {
     }
 
     @Test
+    void rejectsOldV8TargetBeforeMigration() {
+        Flyway flyway = Flyway.configure()
+                .dataSource("jdbc:mysql://127.0.0.1:1/not_connected", "unused", "unused")
+                .locations(CourseworkFlywayBoundaryConfiguration.COURSEWORK_LOCATION)
+                .target("8")
+                .load();
+
+        assertThatThrownBy(() -> CourseworkFlywayBoundaryConfiguration.validateCourseworkBoundary(flyway))
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining("target");
+    }
+
+    @Test
+    void rejectsFutureTargetBeforeMigration() {
+        Flyway flyway = Flyway.configure()
+                .dataSource("jdbc:mysql://127.0.0.1:1/not_connected", "unused", "unused")
+                .locations(CourseworkFlywayBoundaryConfiguration.COURSEWORK_LOCATION)
+                .target("11")
+                .load();
+
+        assertThatThrownBy(() -> CourseworkFlywayBoundaryConfiguration.validateCourseworkBoundary(flyway))
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining("target");
+    }
+
+    @Test
     void rejectsAnOverriddenLocationBeforeMigration() {
         Flyway flyway = Flyway.configure()
                 .dataSource("jdbc:mysql://127.0.0.1:1/not_connected", "unused", "unused")
                 .locations("classpath:db/other")
-                .target("8")
+                .target("10")
                 .load();
 
         assertThatThrownBy(() -> CourseworkFlywayBoundaryConfiguration.validateCourseworkBoundary(flyway))

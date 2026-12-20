@@ -126,7 +126,20 @@ class WorkflowSubmissionResilienceIntegrationTests {
                         + "(?, ?, 'two', 1100, '2026-12-01', FALSE, NULL, 'https://example.test/two')",
                 quote, id, quote + 1, id);
         jdbc.update("UPDATE procurement_details SET chosen_quote_id=? WHERE application_id=?", quote, id);
+        bindQuoteScreenshots(id, quote);
         return id;
+    }
+
+    private void bindQuoteScreenshots(long applicationId, long firstQuoteId) {
+        jdbc.update("INSERT INTO attachments (id, uploader_id, storage_key, original_name, mime_type, size_bytes, sha256) "
+                        + "VALUES (?, 2, ?, 'quote-one.png', 'image/png', 128, REPEAT('1', 64)), "
+                        + "(?, 2, ?, 'quote-two.png', 'image/png', 128, REPEAT('2', 64))",
+                firstQuoteId, "resilience/quote/" + firstQuoteId,
+                firstQuoteId + 1, "resilience/quote/" + (firstQuoteId + 1));
+        jdbc.update("INSERT INTO attachment_binds (application_id, attachment_id, purpose, quote_id) "
+                        + "VALUES (?, ?, 'QUOTE', ?), (?, ?, 'QUOTE', ?)",
+                applicationId, firstQuoteId, firstQuoteId,
+                applicationId, firstQuoteId + 1, firstQuoteId + 1);
     }
 
     private static String required(String name) {

@@ -93,6 +93,15 @@ onMounted(() => void load())
       <el-table-column prop="applicantName" label="申请人" min-width="110" />
       <el-table-column label="类型" width="100"><template #default="s">{{ typeText[s.row.applicationType] || s.row.applicationType }}</template></el-table-column>
       <el-table-column prop="nodeName" label="审批节点" min-width="140" />
+      <el-table-column v-if="mode === 'pending'" label="任务属性" min-width="190">
+        <template #default="s"><div class="task-flags">
+          <el-tag v-if="s.row.approvalMode==='ALL'" size="small">会签</el-tag>
+          <el-tag v-else-if="s.row.approvalMode==='ANY_ONE'" size="small">或签</el-tag>
+          <el-tag v-if="s.row.delegationId" size="small" type="warning">代理任务 · 原审批人 {{s.row.initialAssigneeName}}</el-tag>
+          <el-tag v-if="s.row.dueAt && new Date(s.row.dueAt).getTime() <= Date.now()" size="small" type="danger">已超时</el-tag>
+          <span v-if="s.row.reminderCount">已催办 {{s.row.reminderCount}} 次</span>
+        </div></template>
+      </el-table-column>
       <el-table-column label="任务状态" width="100">
         <template #default="s"><el-tag :type="s.row.taskStatus === 'REJECTED' ? 'danger' : s.row.taskStatus === 'APPROVED' ? 'success' : 'warning'">{{ s.row.taskStatus === 'PENDING' ? '待处理' : resultText[s.row.taskStatus] }}</el-tag></template>
       </el-table-column>
@@ -110,5 +119,5 @@ onMounted(() => void load())
 </template>
 
 <style scoped>
-.task-tabs{display:flex;gap:8px;margin-bottom:16px}.filters{display:flex;flex-wrap:wrap;gap:10px;margin-bottom:8px}.filter-note{margin:0 0 16px;color:#64748b;font-size:13px}.pager{margin-top:18px;justify-content:flex-end}
+.task-tabs{display:flex;gap:8px;margin-bottom:16px}.filters{display:flex;flex-wrap:wrap;gap:10px;margin-bottom:8px}.filter-note{margin:0 0 16px;color:#64748b;font-size:13px}.pager{margin-top:18px;justify-content:flex-end}.task-flags{display:flex;flex-wrap:wrap;align-items:center;gap:5px;font-size:12px;color:var(--el-text-color-secondary)}
 </style>

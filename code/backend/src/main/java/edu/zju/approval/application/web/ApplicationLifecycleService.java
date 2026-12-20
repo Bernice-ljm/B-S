@@ -230,15 +230,15 @@ public class ApplicationLifecycleService {
                     .orElseThrow(() -> failure(Reason.TEMPLATE_UNAVAILABLE,
                             "source template is unavailable for the applicant's current department"));
         }
-        Long reimbursementSourceId = source.applicationType() == ApplicationType.REIMBURSEMENT
+        Long businessSourceId = source.applicationType() == ApplicationType.REIMBURSEMENT
                 ? mapper.findReimbursementDetail(source.id())
                     .orElseThrow(() -> failure(Reason.PERSISTENCE_CONFLICT,
                             "source reimbursement details are missing"))
                     .sourceApplicationId()
-                : source.id();
+                : null;
         var target = new ApplicationCreateRow(applicationNo(), source.applicationType(), actor.userId(),
                 actor.departmentId(), header.title(), header.remarks(), header.totalAmountMinor(),
-                source.templateVersionId(), reimbursementSourceId);
+                source.templateVersionId(), businessSourceId, source.id());
         requireOne(mapper.insertApplication(target), "copied application");
         requireId(target.getId(), "copied application");
         java.util.Map<Long, Long> copiedQuoteIds = java.util.Map.of();

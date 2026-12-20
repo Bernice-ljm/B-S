@@ -30,11 +30,12 @@ public class NotificationService {
         if (parsed != null) { where.append(" AND n.notification_type=?"); args.add(parsed.name()); }
         long total = jdbc.queryForObject("SELECT COUNT(*) FROM notifications n" + where, Long.class, args.toArray());
         args.add(size); args.add(Math.multiplyExact((long) page, size));
-        var items = jdbc.query("SELECT n.id,n.notification_type,n.application_id,a.application_no,a.title,"
-                        + "n.created_at,n.read_at FROM notifications n JOIN applications a ON a.id=n.application_id"
+        var items = jdbc.query("SELECT n.id,n.notification_type,n.application_id,n.delegation_id,a.application_no,a.title,"
+                        + "n.created_at,n.read_at FROM notifications n LEFT JOIN applications a ON a.id=n.application_id"
                         + where + " ORDER BY n.created_at DESC,n.id DESC LIMIT ? OFFSET ?",
                 (rs, row) -> new NotificationView(rs.getLong("id"),
-                        NotificationType.valueOf(rs.getString("notification_type")), rs.getLong("application_id"),
+                        NotificationType.valueOf(rs.getString("notification_type")),
+                        nullableLong(rs, "application_id"), nullableLong(rs, "delegation_id"),
                         rs.getString("application_no"), rs.getString("title"),
                         rs.getTimestamp("created_at").toLocalDateTime(),
                         rs.getTimestamp("read_at") == null ? null : rs.getTimestamp("read_at").toLocalDateTime()),
@@ -68,5 +69,10 @@ public class NotificationService {
 
     private static void requireActor(AuthenticatedUser actor) {
         if (actor == null || actor.userId() <= 0) throw new IllegalArgumentException("authenticated user is required");
+    }
+
+    private static Long nullableLong(java.sql.ResultSet rs, String column) throws java.sql.SQLException {
+        long value = rs.getLong(column);
+        return rs.wasNull() ? null : value;
     }
 }

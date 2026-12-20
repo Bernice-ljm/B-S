@@ -19,6 +19,10 @@ class ApproverRuleJsonParserTests {
                 {"schemaVersion":1,"type":"DIRECT_USER","userId":123}
                 """, "DIRECT_USER"))
                 .isEqualTo(new DirectUserRule(123));
+        assertThat(parser.parse("""
+                {"schemaVersion":1,"type":"DIRECT_USERS","userIds":[41,42]}
+                """, "DIRECT_USERS"))
+                .isEqualTo(new DirectUsersRule(java.util.List.of(41L, 42L)));
     }
 
     @Test
@@ -39,6 +43,9 @@ class ApproverRuleJsonParserTests {
         rejects("{\"schemaVersion\":1,\"type\":\"DIRECT_USER\",\"userId\":1}", "DEPARTMENT_MANAGER");
         rejects("{\"schemaVersion\":1,\"type\":\"APPLICANT_DEPARTMENT_DUTY\"}", "DIRECT_USER");
         rejects("{\"schemaVersion\":1,\"type\":\"APPLICANT_DEPARTMENT_DUTY\",\"userId\":1}", "DEPARTMENT_MANAGER");
+        rejects("{\"schemaVersion\":1,\"type\":\"DIRECT_USERS\",\"userIds\":[1]}", "DIRECT_USERS");
+        rejects("{\"schemaVersion\":1,\"type\":\"DIRECT_USERS\",\"userIds\":[1,1]}", "DIRECT_USERS");
+        rejects("{\"schemaVersion\":1,\"type\":\"DIRECT_USERS\",\"userIds\":[1,2]}", "DIRECT_USER");
     }
 
     private void rejects(String json, String dutyKey) {

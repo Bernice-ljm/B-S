@@ -63,7 +63,7 @@ class SubmissionDraftValidatorTests {
     }
 
     @Test
-    void acceptsQuoteAttachmentAsEvidenceWithoutPurchaseUrl() {
+    void rejectsScreenshotWithoutPurchaseUrl() {
         var draft = procurement(2, 1000L, false);
         var procurement = (ProcurementDraft) draft.content();
         LocalDateTime now = LocalDateTime.of(2026, 12, 4, 8, 0);
@@ -75,7 +75,10 @@ class SubmissionDraftValidatorTests {
         var withEvidence = new ApplicationDraftAggregate(draft.application(),
                 new ProcurementDraft(procurement.details(), procurement.items(), procurement.quotes(), attachments));
 
-        assertThatCode(() -> validator.validate(withEvidence)).doesNotThrowAnyException();
+        assertThatThrownBy(() -> validator.validate(withEvidence))
+                .isInstanceOf(SubmissionValidationException.class)
+                .extracting(error -> ((SubmissionValidationException) error).ruleCode())
+                .isEqualTo("PROCUREMENT_QUOTE_EVIDENCE_REQUIRED");
     }
 
     @Test
@@ -308,7 +311,12 @@ class SubmissionDraftValidatorTests {
                         "best", includeUrls ? "https://example.test/a" : null),
                 new ProcurementQuote(12L, 10L, "two", 1100, LocalDate.of(2026, 12, 1), false,
                         null, includeUrls ? "https://example.test/b" : null));
+        var screenshots = includeUrls ? List.of(
+                new AttachmentBinding(10L, 101L, AttachmentPurpose.QUOTE, 11L, now, 5L,
+                        "quote-a.png", "image/png", 10L, "hash-a", now),
+                new AttachmentBinding(10L, 102L, AttachmentPurpose.QUOTE, 12L, now, 5L,
+                        "quote-b.jpg", "image/jpeg", 10L, "hash-b", now)) : List.<AttachmentBinding>of();
         return new ApplicationDraftAggregate(application,
-                new ProcurementDraft(details, allItems.subList(0, itemCount), quotes, List.of()));
+                new ProcurementDraft(details, allItems.subList(0, itemCount), quotes, screenshots));
     }
 }

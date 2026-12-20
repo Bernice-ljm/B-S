@@ -3,6 +3,7 @@ package edu.zju.approval.workflow.approver;
 import edu.zju.approval.organization.DepartmentRecord;
 import edu.zju.approval.workflow.definition.ApplicantDepartmentDutyRule;
 import edu.zju.approval.workflow.definition.DirectUserRule;
+import edu.zju.approval.workflow.definition.DirectUsersRule;
 import edu.zju.approval.workflow.definition.FixedDepartmentDutyRule;
 import edu.zju.approval.workflow.runtime.ApprovalMode;
 import org.junit.jupiter.api.BeforeEach;
@@ -51,6 +52,33 @@ class DefaultApproverResolverTests {
                         41, SourceType.DIRECT_USER, null, 1));
         assertThat(success.diagnostics().rawCandidateCount()).isEqualTo(1);
         verify(dispatcher).lookup(request);
+    }
+
+    @Test
+    void resolvesOrderedDirectUsersForMultiApproverNodes() {
+        var rule = new DirectUsersRule(List.of(41L, 42L));
+        var request = request(rule, ApprovalMode.ALL, 2, 7);
+        when(dispatcher.lookup(request)).thenReturn(new ApproverCandidateLookup.DirectUsers(rule, List.of(
+                Optional.of(user(41, 7L, ApproverUserStatus.ACTIVE)),
+                Optional.of(user(42, 7L, ApproverUserStatus.ACTIVE)))));
+        assertThat(success(resolver.resolve(request)).approvers())
+                .extracting(ApproverResolutionResult.ResolvedApprover::userId)
+                .containsExactly(41L, 42L);
+    }
+
+    @Test
+    void rejectsMultiApproverSetWhenAnyUserIsMissingInactiveOrApplicant() {
+        var rule = new DirectUsersRule(List.of(41L, 42L));
+        var missing = request(rule, ApprovalMode.ANY_ONE, 2, 7);
+        when(dispatcher.lookup(missing)).thenReturn(new ApproverCandidateLookup.DirectUsers(rule,
+                List.of(Optional.of(user(41, 7L, ApproverUserStatus.ACTIVE)), Optional.empty())));
+        assertFailure(resolver.resolve(missing), FailureReason.USER_NOT_FOUND);
+
+        var self = request(rule, ApprovalMode.ALL, 42, 7);
+        when(dispatcher.lookup(self)).thenReturn(new ApproverCandidateLookup.DirectUsers(rule, List.of(
+                Optional.of(user(41, 7L, ApproverUserStatus.ACTIVE)),
+                Optional.of(user(42, 7L, ApproverUserStatus.ACTIVE)))));
+        assertFailure(resolver.resolve(self), FailureReason.SELF_APPROVAL_CONFLICT);
     }
 
     @Test

@@ -2,6 +2,7 @@ package edu.zju.approval.workflow.approver;
 
 import edu.zju.approval.workflow.definition.ApplicantDepartmentDutyRule;
 import edu.zju.approval.workflow.definition.DirectUserRule;
+import edu.zju.approval.workflow.definition.DirectUsersRule;
 import edu.zju.approval.workflow.definition.FixedDepartmentDutyRule;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Service;
@@ -36,6 +37,10 @@ public class ApproverRuleCandidateDispatcher {
         return switch (request.rule()) {
             case DirectUserRule rule -> new ApproverCandidateLookup.DirectUser(
                     rule, directUserQuery.findSpecifiedUser(rule));
+            case DirectUsersRule rule -> new ApproverCandidateLookup.DirectUsers(rule,
+                    rule.userIds().stream()
+                            .map(userId -> directUserQuery.findSpecifiedUser(new DirectUserRule(userId)))
+                            .toList());
             case ApplicantDepartmentDutyRule rule -> new ApproverCandidateLookup.DepartmentDuty(
                     rule, departmentDutyQuery.findCandidates(
                             request.applicantDepartmentId(), rule,

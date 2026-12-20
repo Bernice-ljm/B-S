@@ -30,6 +30,7 @@ public final class DefaultApproverResolver implements ApproverResolver {
         Objects.requireNonNull(request, "request");
         return switch (candidateDispatcher.lookup(request)) {
             case ApproverCandidateLookup.DirectUser lookup -> resolveDirectUser(request, lookup);
+            case ApproverCandidateLookup.DirectUsers lookup -> resolveDirectUsers(request, lookup);
             case ApproverCandidateLookup.DepartmentDuty lookup ->
                     resolveDepartmentDuty(request, lookup.candidates());
             case ApproverCandidateLookup.FixedDepartmentDuty lookup -> lookup.department().isEmpty()
@@ -37,6 +38,27 @@ public final class DefaultApproverResolver implements ApproverResolver {
                             dutyDiagnostics(request, lookup.candidates()))
                     : resolveDepartmentDuty(request, lookup.candidates());
         };
+    }
+
+    private ApproverResolutionResult resolveDirectUsers(
+            ApproverResolutionRequest request,
+            ApproverCandidateLookup.DirectUsers lookup) {
+        var present = lookup.users().stream().flatMap(java.util.Optional::stream).toList();
+        var diagnostics = directUsersDiagnostics(request, present);
+        if (present.size() != lookup.rule().userIds().size()) {
+            return failure(FailureReason.USER_NOT_FOUND, diagnostics);
+        }
+        if (present.stream().anyMatch(user -> user.userStatus() != ApproverUserStatus.ACTIVE)) {
+            return failure(FailureReason.ALL_CANDIDATES_INELIGIBLE, diagnostics);
+        }
+        if (present.stream().anyMatch(user -> user.userId() == request.applicantId())) {
+            return failure(FailureReason.SELF_APPROVAL_CONFLICT, diagnostics);
+        }
+        var approvers = java.util.stream.IntStream.range(0, present.size())
+                .mapToObj(index -> new ResolvedApprover(present.get(index).userId(),
+                        SourceType.DIRECT_USER, null, index + 1))
+                .toList();
+        return new ApproverResolutionResult.Success(approvers, diagnostics);
     }
 
     private ApproverResolutionResult resolveDirectUser(
@@ -109,6 +131,29 @@ public final class DefaultApproverResolver implements ApproverResolver {
                 DiagnosticCount.available(user != null && user.userId() == request.applicantId()
                         ? 1 : 0),
                 references);
+    }
+
+    private static ApproverResolutionDiagnostics directUsersDiagnostics(
+            ApproverResolutionRequest request,
+            List<ApproverUserRecord> users) {
+        var references = users.stream()
+                .map(user -> new CandidateReference(user.userId(), SourceType.DIRECT_USER, null))
+                .toList();
+        return new ApproverResolutionDiagnostics(
+                references.size(),
+                DiagnosticCount.available(countUsers(users,
+                        user -> user.userStatus() != ApproverUserStatus.ACTIVE)),
+                DiagnosticCount.notEvaluated(),
+                DiagnosticCount.notEvaluated(),
+                DiagnosticCount.unavailable(),
+                DiagnosticCount.available(countUsers(users,
+                        user -> user.userId() == request.applicantId())),
+                references);
+    }
+
+    private static int countUsers(List<ApproverUserRecord> users,
+                                  java.util.function.Predicate<ApproverUserRecord> predicate) {
+        return Math.toIntExact(users.stream().filter(predicate).count());
     }
 
     private static ApproverResolutionDiagnostics dutyDiagnostics(

@@ -58,6 +58,7 @@ const router = createRouter({
       component: () => import('@/views/TasksView.vue'),
     },
     { path: '/notifications', name: 'notifications', component: () => import('@/views/NotificationsView.vue') },
+    { path: '/workflow/delegations', name: 'workflow-delegations', component: () => import('@/views/DelegationsView.vue') },
     { path: '/admin/identity-reviews', name: 'admin-identity-reviews', component: () => import('@/views/admin/AdminIdentityReviewsView.vue'), meta: { admin: true } },
     { path: '/admin/identity-reviews/:id', name: 'admin-identity-review-detail', component: () => import('@/views/admin/AdminIdentityReviewDetailView.vue'), meta: { admin: true } },
     { path: '/admin/users', name: 'admin-users', component: () => import('@/views/admin/AdminUsersView.vue'), meta: { admin: true } },
@@ -67,6 +68,7 @@ const router = createRouter({
     { path: '/admin/audit-logs', name: 'admin-audit-logs', component: () => import('@/views/admin/AdminAuditLogsView.vue'), meta: { admin: true } },
     { path: '/admin/workflow-templates', name: 'admin-workflow-templates', component: () => import('@/views/admin/AdminWorkflowTemplatesView.vue'), meta: { admin: true } },
     { path: '/admin/statistics', name: 'admin-statistics', component: () => import('@/views/admin/AdminStatisticsView.vue'), meta: { admin: true } },
+    { path: '/admin/system-configuration', name: 'admin-system-configuration', component: () => import('@/views/admin/AdminSystemConfigurationView.vue'), meta: { admin: true } },
   ],
 })
 

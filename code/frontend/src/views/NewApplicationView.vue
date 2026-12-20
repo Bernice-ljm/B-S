@@ -1,15 +1,16 @@
 <script setup lang="ts">
 import {
   ElAlert, ElButton, ElCard, ElCheckbox, ElDatePicker, ElForm, ElFormItem, ElInput,
-  ElInputNumber, ElMessage, ElOption, ElRadio, ElRadioButton, ElRadioGroup, ElSelect,
+  ElInputNumber, ElMessage, ElOption, ElRadioButton, ElRadioGroup, ElSelect,
 } from 'element-plus'
 import { computed, onMounted, reactive, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { applicationsApi } from '@/api/applications'
+import { applicationsApi, attachmentsApi, receiptOcrApi, type ReceiptOcrConfirmation, type ReceiptOcrJob } from '@/api/applications'
 import { readableHttpError } from '@/api/http'
 import type { ApplicationDetails, ExpenseType, PublishedTemplate, ReimbursementDraftRequest, ReimbursementSourceOption, TravelCompanionOption, TravelDraftRequest } from '@/api/types'
 import type { AttachmentView } from '@/api/types'
 import AttachmentPicker from '@/components/AttachmentPicker.vue'
+import ProcurementQuoteEditor from '@/components/ProcurementQuoteEditor.vue'
 
 const route = useRoute()
 const router = useRouter()
@@ -24,7 +25,43 @@ const rowVersion = ref(0)
 const serverTotalMinor = ref<number | null>(null)
 const knownAttachments = ref<AttachmentView[]>([])
 const applicationAttachmentIds = ref<number[]>([])
+const ocrJobs = reactive<Record<number, ReceiptOcrJob>>({})
+const ocrReview = reactive<Record<number, ReceiptOcrConfirmation>>({})
 const editing = computed(() => draftId.value != null)
+
+async function recognizeReceipt(attachmentId:number) {
+  if (!draftId.value) { ElMessage.warning('请先保存报销草稿，再发起 OCR 识别'); return }
+  try {
+    let job = await receiptOcrApi.request(draftId.value, attachmentId)
+    ocrJobs[attachmentId] = job
+    for (let index=0; index<20 && ['OCR_PENDING','OCR_PROCESSING'].includes(job.status); index++) {
+      await new Promise(resolve=>window.setTimeout(resolve,1000))
+      job = await receiptOcrApi.get(draftId.value,job.id); ocrJobs[attachmentId]=job
+    }
+    if (job.status==='OCR_REVIEW_REQUIRED') {
+      const text=(key:string)=>typeof job.extractedFields[key]==='string'?String(job.extractedFields[key]):''
+      ocrReview[attachmentId]={receiptNo:text('receiptNo'),invoiceDate:text('invoiceDate')||null,
+        amount:text('amount')||null,invoiceCode:text('invoiceCode')||null,sellerName:text('sellerName')||null,
+        buyerName:text('buyerName')||null}
+      ElMessage.success('OCR 识别完成，请对照原票据核对全部字段')
+    }
+    else if (job.status==='OCR_FAILED') ElMessage.warning('OCR 识别失败，仍可手工填写票据号码')
+  } catch(error) { ElMessage.error(readableHttpError(error)) }
+}
+async function confirmReceiptOcr(expense:ReimbursementExpenseForm,attachmentId:number) {
+  const job=ocrJobs[attachmentId]; if(!draftId.value||!job)return
+  const review=ocrReview[attachmentId]
+  const value=(review?.receiptNo||expense.receiptNumbers[attachmentId]||'').trim()
+  if(!value){ElMessage.warning('请填写或核对票据号码');return}
+  try { const body:ReceiptOcrConfirmation={receiptNo:value,invoiceDate:review?.invoiceDate||null,
+      amount:review?.amount||null,invoiceCode:review?.invoiceCode||null,sellerName:review?.sellerName||null,
+      buyerName:review?.buyerName||null};ocrJobs[attachmentId]=await receiptOcrApi.confirm(draftId.value,job.id,body);expense.receiptNumbers[attachmentId]=value;ElMessage.success('OCR 字段已人工核对并确认') }
+  catch(error){ElMessage.error(readableHttpError(error))}
+}
+async function rejectReceiptOcr(attachmentId:number){const job=ocrJobs[attachmentId];if(!draftId.value||!job)return
+  try{ocrJobs[attachmentId]=await receiptOcrApi.reject(draftId.value,job.id);delete ocrReview[attachmentId];ElMessage.success('已拒绝本次 OCR 结果，可重新识别或手工填写')}
+  catch(error){ElMessage.error(readableHttpError(error))}}
+async function viewReceipt(attachmentId:number){try{const blob=await attachmentsApi.download(attachmentId);const url=URL.createObjectURL(blob);window.open(url,'_blank','noopener,noreferrer');window.setTimeout(()=>URL.revokeObjectURL(url),60000)}catch(error){ElMessage.error(readableHttpError(error))}}
 const form = reactive({
   title: '', remarks: '', reason: '', expectedDate: '', budgetYuan: 0,
   singleSource: false, singleSourceReason: '',
@@ -314,13 +351,13 @@ function rememberAttachment(file: AttachmentView) {
   <section>
     <div class="page-heading"><div><p class="eyebrow">申请中心</p><h1>{{ editing ? '编辑草稿' : '新建申请' }}</h1></div></div>
     <el-alert v-if="loadError" :title="loadError" type="error" show-icon />
-    <el-card v-else v-loading="loading">
-      <el-radio-group v-model="kind" :disabled="editing">
+    <el-card v-else v-loading="loading" class="application-form-card">
+      <div class="application-type-bar"><span>申请类型</span><el-radio-group v-model="kind" :disabled="editing">
         <el-radio-button value="procurement">采购申请</el-radio-button>
         <el-radio-button value="travel">差旅申请</el-radio-button>
         <el-radio-button value="reimbursement">报销申请</el-radio-button>
         <el-radio-button value="custom">自定义模板</el-radio-button>
-      </el-radio-group>
+      </el-radio-group></div>
       <el-form label-position="top" class="form-grid">
         <el-form-item label="申请标题" class="span-2"><el-input v-model="form.title" maxlength="200" show-word-limit /></el-form-item>
         <el-form-item label="附加说明" class="span-2"><el-input v-model="form.remarks" type="textarea" maxlength="2000" /></el-form-item>
@@ -344,18 +381,11 @@ function rememberAttachment(file: AttachmentView) {
             </div>
           </div>
           <div class="span-2 subheading">供应商报价 <el-button text type="primary" @click="addQuote">添加报价</el-button></div>
-          <div v-for="(quote,index) in form.quotes" :key="index" class="repeat-row span-2">
-            <el-input v-model="quote.supplierName" placeholder="供应商" /><el-input-number v-model="quote.quoteTotalYuan" :min="0" :precision="2" aria-label="报价总额（元）" />
-            <el-date-picker v-model="quote.quotedAt" type="date" value-format="YYYY-MM-DD" />
-            <el-radio :model-value="quote.selected" :value="true" @change="form.quotes.forEach((item,n)=>item.selected=n===index)">选中</el-radio>
-            <el-input v-model="quote.selectionReason" placeholder="选择说明（非最低价时必填）" /><el-input v-model="quote.purchaseUrl" placeholder="采购链接（与报价附件至少一项）" />
-            <attachment-picker v-model="quote.attachmentIds" :files="knownAttachments" @uploaded="rememberAttachment" />
-            <div class="row-actions">
-              <el-button size="small" :disabled="index === 0" @click="move(form.quotes,index,-1)">上移</el-button>
-              <el-button size="small" :disabled="index === form.quotes.length - 1" @click="move(form.quotes,index,1)">下移</el-button>
-              <el-button size="small" type="danger" plain :disabled="form.quotes.length === 1" @click="removeQuote(index)">删除</el-button>
-            </div>
-          </div>
+          <procurement-quote-editor v-for="(quote,index) in form.quotes" :key="index"
+            :quote="quote" :index="index" :count="form.quotes.length" :files="knownAttachments"
+            @select="form.quotes.forEach((item,n)=>item.selected=n===index)"
+            @move="offset=>move(form.quotes,index,offset)" @remove="removeQuote(index)"
+            @uploaded="rememberAttachment" />
           <el-form-item label="申请附件" class="span-2">
             <attachment-picker v-model="applicationAttachmentIds" :files="knownAttachments" @uploaded="rememberAttachment" />
           </el-form-item>
@@ -433,23 +463,38 @@ function rememberAttachment(file: AttachmentView) {
           <div v-for="(expense,index) in reimbursement.expenses" :key="index" class="expense-card span-2">
             <div class="expense-heading"><strong>费用 {{ index + 1 }}</strong>
               <el-button text type="danger" @click="removeExpense(index)">删除费用</el-button></div>
-            <el-select v-model="expense.expenseType" placeholder="费用类别">
+            <label class="compact-field"><span>费用类别</span><el-select v-model="expense.expenseType" placeholder="请选择费用类别">
               <el-option label="交通" value="TRANSPORT" /><el-option label="住宿" value="ACCOMMODATION" />
               <el-option label="餐饮" value="MEALS" /><el-option label="办公" value="OFFICE" />
               <el-option label="其他" value="OTHER" />
-            </el-select>
-            <el-date-picker v-model="expense.incurredAt" type="date" value-format="YYYY-MM-DD" />
-            <el-input-number v-model="expense.amountYuan" :min="0" :precision="2" aria-label="费用金额（元）" />
-            <el-input v-model="expense.purpose" maxlength="500" placeholder="费用用途说明" />
-            <el-checkbox v-model="expense.noReceiptException" @change="expense.receipts=[]">无票例外</el-checkbox>
-            <el-input v-if="expense.noReceiptException" v-model="expense.exceptionReason" type="textarea"
-              maxlength="1000" placeholder="请说明无法提供票据的原因" />
+            </el-select></label>
+            <label class="compact-field"><span>发生日期</span><el-date-picker v-model="expense.incurredAt" type="date" value-format="YYYY-MM-DD" placeholder="选择日期" /></label>
+            <label class="compact-field"><span>费用金额（元）</span><el-input-number v-model="expense.amountYuan" :min="0" :precision="2" aria-label="费用金额（元）" /></label>
+            <label class="compact-field"><span>费用用途</span><el-input v-model="expense.purpose" maxlength="500" placeholder="简要说明本项费用用途" /></label>
+            <div class="exception-control"><el-checkbox v-model="expense.noReceiptException" @change="expense.receipts=[]">无法提供票据</el-checkbox><span>勾选后需要填写无票原因</span></div>
+            <label v-if="expense.noReceiptException" class="compact-field"><span>无票原因</span><el-input v-model="expense.exceptionReason" type="textarea"
+              maxlength="1000" placeholder="请说明无法提供票据的原因" /></label>
             <div v-else class="span-2">
               <span class="field-label">费用票据</span>
               <attachment-picker v-model="expense.receipts" :files="knownAttachments" @uploaded="rememberAttachment" />
               <div v-for="attachmentId in expense.receipts" :key="attachmentId" class="receipt-no-row">
                 <span>{{ knownAttachments.find(file => file.id === attachmentId)?.originalName || `附件 ${attachmentId}` }}</span>
-                <el-input v-model="expense.receiptNumbers[attachmentId]" maxlength="128" placeholder="票据号码（可选）" />
+                <div><el-input v-model="expense.receiptNumbers[attachmentId]" maxlength="128" placeholder="票据号码（可选）" />
+                  <div class="ocr-actions"><el-button size="small" :disabled="!editing || ['OCR_PENDING','OCR_PROCESSING'].includes(ocrJobs[attachmentId]?.status || '')" @click="recognizeReceipt(attachmentId)">真实 OCR 识别</el-button>
+                    <el-button v-if="ocrJobs[attachmentId]?.status==='OCR_REVIEW_REQUIRED'" size="small" type="primary" @click="confirmReceiptOcr(expense,attachmentId)">核对并确认</el-button>
+                    <el-button size="small" @click="viewReceipt(attachmentId)">查看原票据</el-button>
+                    <el-button v-if="ocrJobs[attachmentId]?.status==='OCR_REVIEW_REQUIRED'" size="small" type="danger" plain @click="rejectReceiptOcr(attachmentId)">拒绝结果</el-button>
+                    <span v-if="ocrJobs[attachmentId]" class="ocr-status">{{ocrJobs[attachmentId].status}}</span></div>
+                  <div v-if="ocrJobs[attachmentId]?.status==='OCR_REVIEW_REQUIRED' && ocrReview[attachmentId]" class="ocr-review">
+                    <el-input v-model="ocrReview[attachmentId].receiptNo" maxlength="128" placeholder="票据号码（必填）"/>
+                    <el-date-picker v-model="ocrReview[attachmentId].invoiceDate" type="date" value-format="YYYY-MM-DD" placeholder="开票日期"/>
+                    <el-input v-model="ocrReview[attachmentId].amount" maxlength="32" placeholder="票据金额"/>
+                    <el-input v-model="ocrReview[attachmentId].invoiceCode" maxlength="64" placeholder="发票代码（如适用）"/>
+                    <el-input v-model="ocrReview[attachmentId].sellerName" maxlength="200" placeholder="销售方名称（如适用）"/>
+                    <el-input v-model="ocrReview[attachmentId].buyerName" maxlength="200" placeholder="购买方名称（如适用）"/>
+                  </div>
+                  <el-alert v-if="ocrJobs[attachmentId]?.status==='OCR_REVIEW_REQUIRED'" type="warning" :closable="false" title="OCR 文本匹配不等于票据真伪核验；请对照原票据逐项检查，修改后再确认。"/>
+                </div>
               </div>
             </div>
           </div>
@@ -484,10 +529,14 @@ function rememberAttachment(file: AttachmentView) {
 </template>
 
 <style scoped>
+.application-form-card{border-radius:12px;border-color:#e0e7eb}.application-form-card :deep(.el-card__body){padding:28px 30px 30px}.application-type-bar{display:flex;align-items:center;gap:18px;padding-bottom:22px;border-bottom:1px solid #edf1f3}.application-type-bar>span{color:#344b5b;font-size:14px;font-weight:700;white-space:nowrap}
 .row-actions { display:flex; gap:8px; align-items:center; justify-content:flex-end; }
-.expense-card { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; padding:16px; border:1px solid var(--el-border-color); border-radius:8px; }
-.expense-heading { grid-column:1/-1; display:flex; align-items:center; justify-content:space-between; }
-.field-label { display:block; margin-bottom:6px; color:var(--el-text-color-regular); }
-.receipt-no-row { display:grid; grid-template-columns:minmax(0,1fr) minmax(180px, 320px); gap:10px; align-items:center; margin-top:6px; }
-@media (max-width:720px) { .expense-card { grid-template-columns:1fr; } .receipt-no-row { grid-template-columns:1fr; } }
+.expense-card { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:20px 18px; padding:22px; border:1px solid #dce4ea; border-radius:12px; background:#fbfcfd; box-shadow:0 1px 2px rgba(30,55,75,.04); }
+.expense-heading { grid-column:1/-1; display:flex; align-items:center; justify-content:space-between; padding-bottom:14px; border-bottom:1px solid #e8edf1; }
+.compact-field{display:flex;flex-direction:column;gap:8px;min-width:0;color:#3b4d5b;font-size:14px;font-weight:600}.compact-field :deep(.el-input-number),.compact-field :deep(.el-date-editor),.compact-field :deep(.el-select){width:100%}
+.exception-control{display:flex;align-items:center;gap:12px;min-height:40px;padding:0 2px}.exception-control span{color:var(--el-text-color-secondary);font-size:12px}
+.field-label { display:block; margin-bottom:10px; color:#3b4d5b; font-size:14px; font-weight:600; }
+.receipt-no-row { display:grid; grid-template-columns:minmax(0,1fr) minmax(220px, 360px); gap:14px; align-items:center; margin-top:12px; padding:12px; border-radius:8px; background:#f5f7f9; }
+.ocr-actions{display:flex;align-items:center;flex-wrap:wrap;gap:6px;margin-top:6px}.ocr-status{font-size:12px;color:var(--el-text-color-secondary)}.ocr-review{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:8px 0}.ocr-review :deep(.el-date-editor){width:100%}
+@media (max-width:720px) { .application-form-card :deep(.el-card__body){padding:20px 16px}.application-type-bar{align-items:flex-start;flex-direction:column}.expense-card { grid-template-columns:1fr;padding:16px; } .receipt-no-row { grid-template-columns:1fr; } .exception-control{align-items:flex-start;flex-direction:column;gap:4px} }
 </style>

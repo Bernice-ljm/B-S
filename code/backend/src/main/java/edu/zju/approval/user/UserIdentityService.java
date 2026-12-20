@@ -3,6 +3,8 @@ package edu.zju.approval.user;
 import edu.zju.approval.auth.RegistrationRequest;
 import edu.zju.approval.auth.UpdateProfileRequest;
 import edu.zju.approval.organization.DepartmentMapper;
+import edu.zju.approval.config.SystemConfigurationService;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.dao.DataAccessException;
 import org.springframework.dao.DuplicateKeyException;
@@ -23,13 +25,25 @@ public class UserIdentityService {
     private static final Pattern EMAIL = Pattern.compile("[A-Za-z0-9.!#$%&'*+/=?^_`{|}~-]+@[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?(?:\\.[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?)+");
     private final UserMapper users; private final DepartmentMapper departments;
     private final MembershipRequestMapper memberships; private final PasswordEncoder passwords;
+    private final SystemConfigurationService systemConfiguration;
     public UserIdentityService(UserMapper users, DepartmentMapper departments,
                                MembershipRequestMapper memberships, PasswordEncoder passwords) {
+        this(users, departments, memberships, passwords, null);
+    }
+    @Autowired
+    public UserIdentityService(UserMapper users, DepartmentMapper departments,
+                               MembershipRequestMapper memberships, PasswordEncoder passwords,
+                               SystemConfigurationService systemConfiguration) {
         this.users=users; this.departments=departments; this.memberships=memberships; this.passwords=passwords;
+        this.systemConfiguration=systemConfiguration;
     }
 
     @Transactional
     public long register(RegistrationRequest request) {
+        if (systemConfiguration != null && !systemConfiguration.current().registrationEnabled()) {
+            throw new UserIdentityException(REGISTRATION_DISABLED,
+                    "Account registration is currently disabled by system configuration");
+        }
         String username=normalizeUsername(request.username()); String name=normalizeName(request.fullName());
         String email=normalizeEmail(request.email()); validatePassword(request.password());
         try {

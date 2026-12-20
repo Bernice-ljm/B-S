@@ -11,6 +11,9 @@ const query = reactive({ state: 'UNREAD', type: '', page: 0, size: 20 })
 const labels:Record<string,string> = {
   TASK_ASSIGNED:'收到新待办', APPLICATION_SUBMITTED:'申请已提交', APPLICATION_APPROVED:'申请已通过',
   APPLICATION_REJECTED:'申请被驳回', APPLICATION_WITHDRAWN:'申请已撤回',
+  TASK_OVERDUE_REMINDER:'审批任务催办', DELEGATION_CREATED:'收到审批委托',
+  DELEGATION_REVOKED:'审批委托已撤销', TASK_DELEGATED:'收到代理审批任务',
+  DELEGATED_APPROVAL_COMPLETED:'代理审批已完成',
 }
 
 async function load() {
@@ -34,7 +37,8 @@ async function open(item:InAppNotification) {
   try {
     if (!item.readAt) await notificationsApi.markRead(item.id)
     notificationState.unreadCount = Math.max(0, notificationState.unreadCount - (item.readAt ? 0 : 1))
-    await router.push({ name:'application-detail', params:{ id:item.applicationId } })
+    if (item.applicationId) await router.push({ name:'application-detail', params:{ id:item.applicationId } })
+    else await router.push({ name:'workflow-delegations' })
   } catch (e) { ElMessage.error(readableHttpError(e)) }
 }
 const format=(value:string)=>new Date(value).toLocaleString('zh-CN')
@@ -53,7 +57,7 @@ onMounted(load)
       <el-alert v-if="error" :title="error" type="error" show-icon/><el-skeleton v-else-if="loading" :rows="5" animated/>
       <el-empty v-else-if="!items.length" description="没有符合条件的通知"/>
       <div v-else class="notice-list"><article v-for="item in items" :key="item.id" :class="['notice',{'unread':!item.readAt}]">
-        <button class="notice-main" type="button" @click="open(item)"><span><el-tag size="small" :type="item.readAt?'info':'primary'">{{labels[item.notificationType]}}</el-tag> {{item.applicationTitle}}</span><small>{{item.applicationNo}} · {{format(item.createdAt)}}</small></button>
+        <button class="notice-main" type="button" @click="open(item)"><span><el-tag size="small" :type="item.readAt?'info':'primary'">{{labels[item.notificationType]}}</el-tag> {{item.applicationTitle || '审批委托'}}</span><small>{{item.applicationNo || `委托 #${item.delegationId}`}} · {{format(item.createdAt)}}</small></button>
         <el-button v-if="!item.readAt" link type="primary" @click="markRead(item)">标为已读</el-button>
       </article></div>
       <el-pagination layout="total,prev,pager,next" :total="total" :page-size="query.size" :current-page="query.page+1" @current-change="(p:number)=>{query.page=p-1;load()}"/>

@@ -9,6 +9,7 @@ import edu.zju.approval.workflow.definition.ConditionFieldDefinition;
 import edu.zju.approval.workflow.definition.JsonConditionRuleSource;
 import edu.zju.approval.workflow.definition.condition.ConditionExpressionParser;
 import edu.zju.approval.workflow.runtime.ApprovalMode;
+import edu.zju.approval.workflow.definition.DirectUsersRule;
 
 import java.util.LinkedHashMap;
 import java.util.HashSet;
@@ -55,9 +56,16 @@ final class WorkflowTemplateDefinitionValidator {
         }
         for (var node : request.nodes()) {
             if (node == null) throw invalid("template node cannot be null");
-            try { ApprovalMode.valueOf(node.approvalMode()); }
+            ApprovalMode approvalMode;
+            try { approvalMode = ApprovalMode.valueOf(node.approvalMode()); }
             catch (RuntimeException ex) { throw invalid("unknown approvalMode on node " + node.nodeName()); }
-            try { approvers.parse(node.assigneeRule(), node.dutyKey()); }
+            try {
+                var rule = approvers.parse(node.assigneeRule(), node.dutyKey());
+                if ((approvalMode == ApprovalMode.SINGLE) == (rule instanceof DirectUsersRule)) {
+                    throw invalid("SINGLE requires a single-user rule and ALL/ANY_ONE require DIRECT_USERS on node "
+                            + node.nodeName());
+                }
+            }
             catch (RuntimeException ex) { throw invalid("invalid assigneeRule on node " + node.nodeName() + ": " + ex.getMessage()); }
             if (node.conditionRule() != null) {
                 try {

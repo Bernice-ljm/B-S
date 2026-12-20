@@ -23,18 +23,33 @@ public record WorkflowSubmissionPlan(WorkflowDefinitionSnapshot definitionSnapsh
     }
 
     public record PlannedNode(WorkflowNodeRuleSnapshot ruleSnapshot,
-                              ApproverResolutionResult.ResolvedApprover approver,
+                              List<ApproverResolutionResult.ResolvedApprover> approvers,
                               boolean firstApplicable) {
+        public PlannedNode(WorkflowNodeRuleSnapshot ruleSnapshot,
+                           ApproverResolutionResult.ResolvedApprover approver,
+                           boolean firstApplicable) {
+            this(ruleSnapshot, approver == null ? List.of() : List.of(approver), firstApplicable);
+        }
+
         public PlannedNode {
             if (ruleSnapshot == null) throw new IllegalArgumentException("rule snapshot is required");
-            if (ruleSnapshot.conditionResult() != (approver != null)) {
-                throw new IllegalArgumentException("only applicable nodes may have an approver");
+            approvers = List.copyOf(approvers == null ? List.of() : approvers);
+            if (ruleSnapshot.conditionResult() != !approvers.isEmpty()) {
+                throw new IllegalArgumentException("only applicable nodes may have approvers");
             }
-            if (firstApplicable && approver == null) {
-                throw new IllegalArgumentException("first applicable node must have an approver");
+            if (firstApplicable && approvers.isEmpty()) {
+                throw new IllegalArgumentException("first applicable node must have approvers");
             }
         }
 
-        public boolean applicable() { return approver != null; }
+        public boolean applicable() { return !approvers.isEmpty(); }
+
+        /** Compatibility accessor for legacy single-approver callers. */
+        public ApproverResolutionResult.ResolvedApprover approver() {
+            if (approvers.size() != 1) {
+                throw new IllegalStateException("node does not have exactly one approver");
+            }
+            return approvers.getFirst();
+        }
     }
 }

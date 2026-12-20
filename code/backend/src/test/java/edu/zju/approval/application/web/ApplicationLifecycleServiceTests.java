@@ -233,7 +233,7 @@ class ApplicationLifecycleServiceTests {
         when(workflow.lockApplication(90)).thenReturn(Optional.of(source));
         when(portal.findDetailHeader(90)).thenReturn(Optional.of(new ApplicationDetailHeader(
                 90, "A90", ApplicationType.CUSTOM, 7, "Original", "remarks", 1200L,
-                301L, null, ApplicationStatus.REJECTED, 4, "Applicant", "R&D",
+                301L, null, null, ApplicationStatus.REJECTED, 4, "Applicant", "R&D",
                 LocalDateTime.now(), LocalDateTime.now(), "REJECTED")));
         when(portal.findPublishedTemplate(301, 3)).thenReturn(Optional.of(
                 new PublishedTemplateHeaderRow(301, "Template", 1)));
@@ -254,7 +254,8 @@ class ApplicationLifecycleServiceTests {
         assertThat(copied.status()).isEqualTo(ApplicationStatus.DRAFT);
         ArgumentCaptor<ApplicationCreateRow> row = ArgumentCaptor.forClass(ApplicationCreateRow.class);
         verify(portal).insertApplication(row.capture());
-        assertThat(row.getValue().getSourceApplicationId()).isEqualTo(90);
+        assertThat(row.getValue().getSourceApplicationId()).isNull();
+        assertThat(row.getValue().getCopiedFromApplicationId()).isEqualTo(90);
         verify(workflow, never()).insertWorkflowInstance(any());
         verify(workflow, never()).insertApprovalLog(any());
     }
@@ -265,7 +266,7 @@ class ApplicationLifecycleServiceTests {
         when(workflow.lockApplication(92)).thenReturn(Optional.of(source));
         when(portal.findDetailHeader(92)).thenReturn(Optional.of(new ApplicationDetailHeader(
                 92, "A92", ApplicationType.PROCUREMENT, 7, "Equipment", "remarks", 40000L,
-                null, null, ApplicationStatus.APPROVED, 4, "Applicant", "R&D",
+                null, null, null, ApplicationStatus.APPROVED, 4, "Applicant", "R&D",
                 LocalDateTime.now(), LocalDateTime.now(), "APPROVED")));
         when(portal.insertApplication(any())).thenAnswer(invocation -> {
             ApplicationCreateRow row = invocation.getArgument(0);
@@ -311,7 +312,7 @@ class ApplicationLifecycleServiceTests {
         when(workflow.lockApplication(94)).thenReturn(Optional.of(source));
         when(portal.findDetailHeader(94)).thenReturn(Optional.of(new ApplicationDetailHeader(
                 94, "A94", ApplicationType.TRAVEL, 7, "Trip", "notes", 12345L,
-                null, null, ApplicationStatus.APPROVED, 3, "Applicant", "R&D",
+                null, null, null, ApplicationStatus.APPROVED, 3, "Applicant", "R&D",
                 LocalDateTime.now(), LocalDateTime.now(), "APPROVED")));
         when(portal.insertApplication(any())).thenAnswer(invocation -> {
             ApplicationCreateRow row = invocation.getArgument(0);
@@ -361,7 +362,7 @@ class ApplicationLifecycleServiceTests {
         when(workflow.lockApplication(97)).thenReturn(Optional.of(source));
         when(portal.findDetailHeader(97)).thenReturn(Optional.of(new ApplicationDetailHeader(
                 97, "A97", ApplicationType.REIMBURSEMENT, 7, "Reimbursement", "notes", 3000L,
-                null, null, ApplicationStatus.REJECTED, 4, "Applicant", "R&D",
+                null, null, null, ApplicationStatus.REJECTED, 4, "Applicant", "R&D",
                 LocalDateTime.now(), LocalDateTime.now(), "REJECTED")));
         when(portal.findReimbursementDetail(97)).thenReturn(Optional.of(
                 new edu.zju.approval.application.draft.ReimbursementDetails(97, 500L, "Expense report",
@@ -386,6 +387,7 @@ class ApplicationLifecycleServiceTests {
         ArgumentCaptor<ApplicationCreateRow> copiedHeader = ArgumentCaptor.forClass(ApplicationCreateRow.class);
         verify(portal).insertApplication(copiedHeader.capture());
         assertThat(copiedHeader.getValue().getSourceApplicationId()).isEqualTo(500L);
+        assertThat(copiedHeader.getValue().getCopiedFromApplicationId()).isEqualTo(97L);
         verify(portal).copyReimbursementDetails(97, 98);
         verify(portal).copyExpenseItems(97, 98);
         verify(attachments).copyApplicationAttachments(97, 98, 7, java.util.Map.of());

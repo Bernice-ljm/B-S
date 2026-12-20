@@ -13,18 +13,27 @@ public final class ApplicationCreateRow {
     private final Long totalAmountMinor;
     private final Long templateVersionId;
     private final Long sourceApplicationId;
+    private final Long copiedFromApplicationId;
 
     public ApplicationCreateRow(String applicationNo, ApplicationType applicationType,
                                 long applicantId, long departmentId, String title,
                                 String remarks, Long totalAmountMinor, Long templateVersionId) {
         this(applicationNo, applicationType, applicantId, departmentId, title, remarks,
-                totalAmountMinor, templateVersionId, null);
+                totalAmountMinor, templateVersionId, null, null);
     }
 
     public ApplicationCreateRow(String applicationNo, ApplicationType applicationType,
                                 long applicantId, long departmentId, String title,
                                 String remarks, Long totalAmountMinor, Long templateVersionId,
                                 Long sourceApplicationId) {
+        this(applicationNo, applicationType, applicantId, departmentId, title, remarks,
+                totalAmountMinor, templateVersionId, sourceApplicationId, null);
+    }
+
+    public ApplicationCreateRow(String applicationNo, ApplicationType applicationType,
+                                long applicantId, long departmentId, String title,
+                                String remarks, Long totalAmountMinor, Long templateVersionId,
+                                Long sourceApplicationId, Long copiedFromApplicationId) {
         this.applicationNo = applicationNo;
         this.applicationType = applicationType;
         this.applicantId = applicantId;
@@ -34,6 +43,7 @@ public final class ApplicationCreateRow {
         this.totalAmountMinor = totalAmountMinor;
         this.templateVersionId = templateVersionId;
         this.sourceApplicationId = sourceApplicationId;
+        this.copiedFromApplicationId = copiedFromApplicationId;
     }
 
     public Long getId() { return id; }
@@ -46,4 +56,5 @@ public final class ApplicationCreateRow {
     public Long getTotalAmountMinor() { return totalAmountMinor; }
     public Long getTemplateVersionId() { return templateVersionId; }
     public Long getSourceApplicationId() { return sourceApplicationId; }
+    public Long getCopiedFromApplicationId() { return copiedFromApplicationId; }
 }

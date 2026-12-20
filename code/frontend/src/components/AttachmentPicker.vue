@@ -44,17 +44,21 @@ function remove(id: number) { emit('update:modelValue', props.modelValue.filter(
 
 <template>
   <div class="attachment-picker">
-    <input ref="input" type="file" accept=".jpg,.jpeg,.png,.pdf,image/jpeg,image/png,application/pdf"
-      :disabled="disabled || busy" @change="upload" />
-    <span class="attachment-hint">JPEG、PNG 或 PDF，单个文件不超过 10 MB</span>
-    <div v-for="id in modelValue" :key="id" class="attachment-row">
-      <el-tag>{{ fileById(id)?.originalName || `附件 ${id}` }}</el-tag>
-      <el-button text size="small" @click="download(id)">下载</el-button>
-      <el-button text size="small" type="danger" :disabled="disabled" @click="remove(id)">移除</el-button>
+    <div class="attachment-upload">
+      <input ref="input" type="file" accept=".jpg,.jpeg,.png,.pdf,image/jpeg,image/png,application/pdf"
+        :disabled="disabled || busy" @change="upload" />
+      <span class="attachment-hint">支持 JPEG、PNG、PDF，单文件不超过 10 MB；数量和累计容量受系统配置限制</span>
+    </div>
+    <div v-if="modelValue.length" class="attachment-list">
+      <div v-for="id in modelValue" :key="id" class="attachment-row">
+        <el-tag>{{ fileById(id)?.originalName || `附件 ${id}` }}</el-tag>
+        <span class="attachment-actions"><el-button text size="small" @click="download(id)">下载</el-button><el-button text size="small" type="danger" :disabled="disabled" @click="remove(id)">移除</el-button></span>
+      </div>
     </div>
   </div>
 </template>
 
 <style scoped>
-.attachment-picker{display:flex;flex-wrap:wrap;align-items:center;gap:8px}.attachment-hint{color:var(--el-text-color-secondary);font-size:12px}.attachment-row{display:flex;align-items:center;gap:4px;width:100%}
+.attachment-picker{display:flex;flex-direction:column;gap:12px;min-width:0}.attachment-upload{display:flex;align-items:center;gap:14px;min-width:0;padding:12px 14px;border:1px dashed #c9d5de;border-radius:9px;background:#f8fafb}.attachment-upload input{min-width:230px;max-width:100%;color:#526675}.attachment-upload input::file-selector-button{margin-right:10px;padding:7px 12px;border:1px solid #b9c8d3;border-radius:6px;background:#fff;color:#2f4858;cursor:pointer}.attachment-upload input::file-selector-button:hover{border-color:#409eff;color:#2876bd}.attachment-hint{color:var(--el-text-color-secondary);font-size:12px;line-height:1.55}.attachment-list{display:flex;flex-direction:column;gap:8px}.attachment-row{display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;padding:7px 10px;border-radius:7px;background:#f5f7f9}.attachment-actions{display:flex;align-items:center;white-space:nowrap}
+@media(max-width:720px){.attachment-upload{align-items:flex-start;flex-direction:column}.attachment-upload input{min-width:0;width:100%}}
 </style>

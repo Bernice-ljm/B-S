@@ -4,10 +4,10 @@
     <insert id="insertApplication" useGeneratedKeys="true" keyProperty="id">
         INSERT INTO applications (application_no, application_type, applicant_id, department_id,
                                   title, remarks, total_amount_minor, template_version_id,
-                                  source_application_id, status)
+                                  source_application_id, copied_from_application_id, status)
         VALUES (#{applicationNo}, #{applicationType}, #{applicantId}, #{departmentId},
                 #{title}, #{remarks}, #{totalAmountMinor}, #{templateVersionId},
-                #{sourceApplicationId}, 'DRAFT')
+                #{sourceApplicationId}, #{copiedFromApplicationId}, 'DRAFT')
     </insert>
     <insert id="insertProcurementDetails">
         INSERT INTO procurement_details (application_id, reason, expected_date, budget_minor,
@@ -70,7 +70,8 @@
     <update id="updateReimbursementDraftHeader">
         UPDATE applications
         SET title = #{title}, remarks = #{remarks}, total_amount_minor = #{totalAmountMinor},
-            source_application_id = #{sourceApplicationId}, row_version = row_version + 1
+            source_application_id = #{sourceApplicationId},
+            row_version = row_version + 1
         WHERE id = #{id} AND status = 'DRAFT' AND row_version = #{expectedVersion}
     </update>
     <update id="updateProcurementDetails">
@@ -199,6 +200,7 @@
     <select id="findDetailHeader" resultType="edu.zju.approval.application.web.ApplicationDetailHeader">
         SELECT a.id, a.application_no, a.application_type, a.applicant_id, a.title, a.remarks,
                a.total_amount_minor, a.template_version_id, a.source_application_id,
+               a.copied_from_application_id,
                a.status, a.row_version,
                u.full_name AS applicant_name, d.name AS department_name,
                a.submitted_at, a.created_at, i.status AS workflow_status
@@ -322,16 +324,20 @@
         ORDER BY f.sequence_no, f.id
     </select>
     <select id="findProgress" resultType="edu.zju.approval.application.web.WorkflowProgressItem">
-        SELECT n.id AS node_id, n.sequence_no, n.node_name, n.status,
-               t.assignee_id, u.full_name AS assignee_name, t.id AS task_id, t.status AS task_status,
-               t.opinion, t.acted_at
+        SELECT n.id AS node_id, n.sequence_no, n.node_name, n.status, n.approval_mode,
+               wa.assignee_id AS initial_assignee_id, original_user.full_name AS initial_assignee_name,
+               COALESCE(t.assignee_id, wa.assignee_id) AS assignee_id,
+               effective_user.full_name AS assignee_name, t.id AS task_id, t.status AS task_status,
+               t.opinion, t.acted_at, t.delegation_id, t.due_at, COALESCE(t.reminder_count, 0) AS reminder_count,
+               t.last_reminded_at
         FROM workflow_instances i
         JOIN workflow_instance_nodes n ON n.instance_id = i.id
-        LEFT JOIN workflow_node_assignees wa ON wa.node_id = n.id AND wa.assignee_sequence_no = 1
-        LEFT JOIN users u ON u.id = wa.assignee_id
-        LEFT JOIN workflow_node_tasks t ON t.node_id = n.id
+        LEFT JOIN workflow_node_assignees wa ON wa.node_id = n.id
+        LEFT JOIN workflow_node_tasks t ON t.assignee_snapshot_id = wa.id
+        LEFT JOIN users original_user ON original_user.id = wa.assignee_id
+        LEFT JOIN users effective_user ON effective_user.id = COALESCE(t.assignee_id, wa.assignee_id)
         WHERE i.application_id = #{applicationId}
-        ORDER BY n.sequence_no, n.id
+        ORDER BY n.sequence_no, n.id, wa.assignee_sequence_no, wa.id
     </select>
     <select id="findHistory" resultType="edu.zju.approval.application.web.ApprovalHistoryItem">
         SELECT l.id, l.action, u.full_name AS actor_name, n.node_name, l.opinion,

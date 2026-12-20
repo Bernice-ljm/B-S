@@ -17,13 +17,43 @@ import edu.zju.approval.admin.AdminManagementException;
 import edu.zju.approval.attachment.AttachmentException;
 import edu.zju.approval.notification.NotificationException;
 import edu.zju.approval.statistics.DepartmentStatisticsException;
+import edu.zju.approval.workflow.delegation.DelegationException;
+import edu.zju.approval.receipt.ocr.ReceiptOcrException;
 import org.springframework.dao.DataAccessException;
 import org.springframework.web.multipart.MaxUploadSizeExceededException;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 import java.time.Instant;
 
 @RestControllerAdvice
 public class GlobalExceptionHandler {
+    private static final Logger LOG = LoggerFactory.getLogger(GlobalExceptionHandler.class);
+
+    @ExceptionHandler(ReceiptOcrException.class)
+    ResponseEntity<ApiError> handleOcr(ReceiptOcrException exception, HttpServletRequest request) {
+        HttpStatus status = switch (exception.reason()) {
+            case ACCESS_DENIED -> HttpStatus.FORBIDDEN;
+            case NOT_FOUND -> HttpStatus.NOT_FOUND;
+            case INVALID_REQUEST -> HttpStatus.UNPROCESSABLE_ENTITY;
+            case STATE_CONFLICT -> HttpStatus.CONFLICT;
+            case ENGINE_UNAVAILABLE -> HttpStatus.SERVICE_UNAVAILABLE;
+        };
+        return ResponseEntity.status(status).body(new ApiError("RECEIPT_OCR_" + exception.reason().name(),
+                exception.getMessage(), request.getRequestURI(), Instant.now()));
+    }
+
+    @ExceptionHandler(DelegationException.class)
+    ResponseEntity<ApiError> handleDelegation(DelegationException exception, HttpServletRequest request) {
+        HttpStatus status = switch (exception.reason()) {
+            case ACCESS_DENIED -> HttpStatus.FORBIDDEN;
+            case NOT_FOUND -> HttpStatus.NOT_FOUND;
+            case INVALID_REQUEST -> HttpStatus.UNPROCESSABLE_ENTITY;
+            case CONFLICT -> HttpStatus.CONFLICT;
+        };
+        return ResponseEntity.status(status).body(new ApiError("DELEGATION_" + exception.reason().name(),
+                exception.getMessage(), request.getRequestURI(), Instant.now()));
+    }
 
     @ExceptionHandler(DepartmentStatisticsException.class)
     ResponseEntity<ApiError> handleDepartmentStatistics(
@@ -53,7 +83,7 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(AttachmentException.class)
     ResponseEntity<ApiError> handleAttachment(AttachmentException exception, HttpServletRequest request) {
         HttpStatus status = switch (exception.reason()) {
-            case INVALID_FILE -> HttpStatus.UNPROCESSABLE_ENTITY;
+            case INVALID_FILE, LIMIT_EXCEEDED -> HttpStatus.UNPROCESSABLE_ENTITY;
             case TOO_LARGE -> HttpStatus.PAYLOAD_TOO_LARGE;
             case NOT_FOUND -> HttpStatus.NOT_FOUND;
             case ACCESS_DENIED -> HttpStatus.FORBIDDEN;
@@ -66,6 +96,7 @@ public class GlobalExceptionHandler {
 
     @ExceptionHandler(DataAccessException.class)
     ResponseEntity<ApiError> handleDatabase(DataAccessException exception, HttpServletRequest request) {
+        LOG.error("Persistence operation failed for {} {}", request.getMethod(), request.getRequestURI(), exception);
         return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE).body(new ApiError(
                 "PERSISTENCE_SERVICE_UNAVAILABLE", "Persistence service unavailable",
                 request.getRequestURI(), Instant.now()));
@@ -90,6 +121,7 @@ public class GlobalExceptionHandler {
         HttpStatus status = switch(exception.reason()) {
             case IDENTITY_ALREADY_EXISTS -> HttpStatus.CONFLICT;
             case VALIDATION_FAILED, REQUESTED_DEPARTMENT_UNAVAILABLE -> HttpStatus.UNPROCESSABLE_ENTITY;
+            case REGISTRATION_DISABLED -> HttpStatus.FORBIDDEN;
             case REGISTRATION_SERVICE_UNAVAILABLE, PROFILE_SERVICE_UNAVAILABLE -> HttpStatus.SERVICE_UNAVAILABLE;
         };
         return ResponseEntity.status(status).body(new ApiError(exception.reason().name(), exception.getMessage(), request.getRequestURI(), Instant.now()));

@@ -77,6 +77,27 @@ class AttachmentServiceTests {
                         AttachmentBindingRequest.AttachmentPurpose.APPLICATION, null))).reason());
     }
 
+    @Test void applicationAttachmentCountLimitIsEnforcedBeforeBinding() {
+        when(mapper.lockDraftTarget(10)).thenReturn(Optional.of(draft(7, ApplicationStatus.DRAFT)));
+        when(mapper.lockById(20)).thenReturn(Optional.of(attachment(20, 7)));
+        when(mapper.findBoundApplicationIds(20)).thenReturn(List.of());
+        when(mapper.countApplicationAttachments(10)).thenReturn(20L);
+        AttachmentException error = assertThrows(AttachmentException.class, () -> service.bind(actor, 10,
+                new AttachmentBindingRequest(20L, AttachmentBindingRequest.AttachmentPurpose.APPLICATION, null)));
+        assertEquals(AttachmentException.Reason.LIMIT_EXCEEDED, error.reason());
+        verify(mapper, never()).insertBind(anyLong(), anyLong(), anyString(), any());
+    }
+
+    @Test void applicationAttachmentTotalLimitIsEnforcedBeforeBinding() {
+        when(mapper.lockDraftTarget(10)).thenReturn(Optional.of(draft(7, ApplicationStatus.DRAFT)));
+        when(mapper.lockById(20)).thenReturn(Optional.of(attachment(20, 7)));
+        when(mapper.findBoundApplicationIds(20)).thenReturn(List.of());
+        when(mapper.sumApplicationAttachmentBytes(10)).thenReturn(50L * 1024 * 1024);
+        AttachmentException error = assertThrows(AttachmentException.class, () -> service.bind(actor, 10,
+                new AttachmentBindingRequest(20L, AttachmentBindingRequest.AttachmentPurpose.APPLICATION, null)));
+        assertEquals(AttachmentException.Reason.LIMIT_EXCEEDED, error.reason());
+    }
+
     @Test void unauthorizedBoundDownloadUsesNonEnumeratingNotFound() {
         when(mapper.findById(20)).thenReturn(Optional.of(attachment(20, 8)));
         when(mapper.hasAnyReference(20)).thenReturn(1);

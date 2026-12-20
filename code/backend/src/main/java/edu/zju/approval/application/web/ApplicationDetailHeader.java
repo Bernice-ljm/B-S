@@ -8,7 +8,7 @@ import java.time.LocalDateTime;
 public record ApplicationDetailHeader(long id, String applicationNo, ApplicationType applicationType,
                                       long applicantId, String title, String remarks,
                                       Long totalAmountMinor, Long templateVersionId,
-                                      Long sourceApplicationId,
+                                      Long sourceApplicationId, Long copiedFromApplicationId,
                                       ApplicationStatus status, int rowVersion,
                                       String applicantName, String departmentName,
                                       LocalDateTime submittedAt, LocalDateTime createdAt,

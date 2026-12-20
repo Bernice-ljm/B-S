@@ -1,7 +1,10 @@
 package edu.zju.approval.admin;
 
 import edu.zju.approval.auth.CurrentUser;
+import edu.zju.approval.config.SystemConfigurationService;
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
@@ -22,10 +25,13 @@ import org.springframework.http.HttpStatus;
 public class AdminController {
     private final AdminManagementService service;
     private final WorkflowTemplateAdminService templates;
+    private final SystemConfigurationService systemConfiguration;
 
-    public AdminController(AdminManagementService service, WorkflowTemplateAdminService templates) {
+    public AdminController(AdminManagementService service, WorkflowTemplateAdminService templates,
+                           SystemConfigurationService systemConfiguration) {
         this.service = service;
         this.templates = templates;
+        this.systemConfiguration = systemConfiguration;
     }
 
     @GetMapping("/workflow-templates")
@@ -197,6 +203,21 @@ public class AdminController {
         return service.audits(operationId, targetType, targetId, action, actorId, page, size);
     }
 
+    @GetMapping("/system-configuration")
+    SystemConfigurationService.Settings systemConfiguration() {
+        return systemConfiguration.current();
+    }
+
+    @PutMapping("/system-configuration")
+    SystemConfigurationService.Settings updateSystemConfiguration(
+            @Valid @RequestBody SystemConfigurationCommand command) {
+        return systemConfiguration.update(actorId(), new SystemConfigurationService.Settings(
+                        command.organizationName(), command.registrationEnabled(),
+                        command.maxAttachmentsPerApplication(), command.maxAttachmentsPerExpense(),
+                        command.maxAttachmentTotalBytes()),
+                command.reason(), command.idempotencyKey());
+    }
+
     private static long actorId() { return CurrentUser.get().orElseThrow().userId(); }
 
     public record ReviewCommand(@Size(max = 500) String reason,
@@ -212,4 +233,12 @@ public class AdminController {
                                     Long parentId,
                                     @NotBlank @Size(max = 1000) String reason,
                                     @NotBlank @Size(max = 80) String idempotencyKey) { }
+    public record SystemConfigurationCommand(
+            @NotBlank @Size(max = 100) String organizationName,
+            boolean registrationEnabled,
+            @Min(1) @Max(100) int maxAttachmentsPerApplication,
+            @Min(1) @Max(100) int maxAttachmentsPerExpense,
+            @Min(10485760L) @Max(1073741824L) long maxAttachmentTotalBytes,
+            @NotBlank @Size(max = 1000) String reason,
+            @NotBlank @Size(max = 80) String idempotencyKey) { }
 }

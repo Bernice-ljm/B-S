@@ -113,6 +113,7 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.GET, "/api/applications").denyAll()
                         .requestMatchers("/api/applications/**").authenticated()
                         .requestMatchers("/api/workflow/tasks/**").authenticated()
+                        .requestMatchers("/api/workflow/delegations/**").authenticated()
                         .anyRequest().denyAll())
                 .logout(logout -> logout
                         .logoutUrl("/api/auth/logout")

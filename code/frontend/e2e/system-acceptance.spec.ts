@@ -50,6 +50,16 @@ async function createProcurement(page: Page, title: string) {
   await page.locator('.el-date-editor input').nth(2).fill('2027-01-10')
   await page.getByPlaceholder('选择说明').nth(1).fill('备选报价')
   await page.getByPlaceholder('采购链接').nth(1).fill('https://example.test/quote-b')
+  const quoteImage = { name: 'synthetic-quote.png', mimeType: 'image/png', buffer: Buffer.from(
+    'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=',
+    'base64',
+  ) }
+  for (let index = 0; index < 2; index += 1) {
+    const quoteRow = page.getByPlaceholder('供应商').nth(index)
+      .locator('xpath=ancestor::div[contains(@class,"repeat-row")]')
+    await quoteRow.locator('input[type=file]').setInputFiles(quoteImage)
+    await expect(quoteRow.getByText('synthetic-quote.png')).toBeVisible()
+  }
   let submits = 0
   page.on('request', request => {
     if (request.method() === 'POST' && request.url().includes('/submit')) submits += 1

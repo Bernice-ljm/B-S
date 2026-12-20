@@ -9,6 +9,7 @@ export interface AdminUser { userId:number;username:string;fullName:string;email
 export interface IdentityReview { id:number;user:AdminUser;requestType:string;status:string;requestedDepartment:AdminDepartment;reviewReason:string|null;createdAt:string;reviewedBy:number|null;reviewedAt:string|null }
 export interface AdminRole { roleKey:string;displayName:string;status:string }
 export interface AuditLog { id:number;operationId:string|null;actorKind:string;actorId:number|null;actorLabel:string|null;action:string;targetType:string;targetId:number;beforeSummary:Record<string,unknown>;afterSummary:Record<string,unknown>;reason:string|null;requestKey:string|null;createdAt:string }
+export interface SystemConfiguration { organizationName:string;registrationEnabled:boolean;maxAttachmentsPerApplication:number;maxAttachmentsPerExpense:number;maxAttachmentTotalBytes:number }
 export interface WorkflowTemplateField { fieldKey:string;label:string;dataType:string;required:boolean;validationRule:string|null }
 export interface WorkflowTemplateNode { nodeName:string;approvalMode:string;dutyKey:string;assigneeRule:string;conditionRule:string|null }
 export interface WorkflowTemplateVersion { id:number;versionNo:number;status:string;departmentScope:string;publishedAt:string|null;createdAt:string;departmentIds:number[];fields:WorkflowTemplateField[];nodes:WorkflowTemplateNode[];definitionHash:string }
@@ -29,6 +30,8 @@ export const setUserState=async(id:number,action:'disable'|'restore',reason:stri
 export const listRoles=()=>http.get<AdminRole[]>('/admin/roles').then(r=>r.data)
 export const changeRole=async(id:number,roleKey:string,grant:boolean,reason:string)=>http.post<AdminUser>(`/admin/users/${id}/${grant?'role-grants':'role-revocations'}`,{roleKey,reason,idempotencyKey:key()},{headers:await csrfHeaders()}).then(r=>r.data)
 export const listAudits=(params:Record<string,unknown>)=>http.get<Page<AuditLog>>('/admin/audit-logs',{params}).then(r=>r.data)
+export const getSystemConfiguration=()=>http.get<SystemConfiguration>('/admin/system-configuration').then(r=>r.data)
+export const updateSystemConfiguration=async(body:SystemConfiguration&{reason:string})=>http.put<SystemConfiguration>('/admin/system-configuration',{...body,idempotencyKey:key()},{headers:await csrfHeaders()}).then(r=>r.data)
 export const listWorkflowTemplates=(params:Record<string,unknown>)=>http.get<Page<WorkflowTemplate>>('/admin/workflow-templates',{params}).then(r=>r.data)
 export const getWorkflowTemplate=(id:number)=>http.get<WorkflowTemplate>(`/admin/workflow-templates/${id}`).then(r=>r.data)
 export const templateDepartments=()=>http.get<AdminDepartment[]>('/admin/workflow-template-options/departments').then(r=>r.data)

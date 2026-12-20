@@ -59,6 +59,7 @@ class ReimbursementApplicationServiceTests {
         ArgumentCaptor<ApplicationCreateRow> app = ArgumentCaptor.forClass(ApplicationCreateRow.class);
         verify(mapper).insertApplication(app.capture());
         assertThat(app.getValue().getSourceApplicationId()).isEqualTo(501L);
+        assertThat(app.getValue().getCopiedFromApplicationId()).isNull();
         ArgumentCaptor<ExpenseItemRow> expenses = ArgumentCaptor.forClass(ExpenseItemRow.class);
         verify(mapper, times(2)).insertExpenseItem(eq(61L), expenses.capture());
         assertThat(expenses.getAllValues()).extracting(ExpenseItemRow::getAmountMinor).containsExactly(1250L, 2750L);

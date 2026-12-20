@@ -4,6 +4,7 @@ import edu.zju.approval.auth.RegistrationRequest;
 import edu.zju.approval.auth.UpdateProfileRequest;
 import edu.zju.approval.organization.DepartmentMapper;
 import edu.zju.approval.organization.DepartmentRecord;
+import edu.zju.approval.config.SystemConfigurationService;
 import org.junit.jupiter.api.Test;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
@@ -55,6 +56,18 @@ class UserIdentityServiceTests {
         assertThatThrownBy(()->service.register(new RegistrationRequest("new.user","Name","n@example.com","Password-123",99L)))
                 .isInstanceOfSatisfying(UserIdentityException.class,e->assertThat(e.reason()).isEqualTo(UserIdentityException.Reason.REQUESTED_DEPARTMENT_UNAVAILABLE));
         verify(users,never()).insert(any());
+    }
+
+    @Test void registrationCanBeClosedByAuditedSystemConfiguration() {
+        SystemConfigurationService configuration=mock(SystemConfigurationService.class);
+        when(configuration.current()).thenReturn(new SystemConfigurationService.Settings(
+                "Enterprise",false,20,5,50L*1024*1024));
+        var configuredService=new UserIdentityService(users,departments,memberships,encoder,configuration);
+        assertThatThrownBy(()->configuredService.register(new RegistrationRequest(
+                "new.user","Name","n@example.com","Password-123",2L)))
+                .isInstanceOfSatisfying(UserIdentityException.class,e->
+                        assertThat(e.reason()).isEqualTo(UserIdentityException.Reason.REGISTRATION_DISABLED));
+        verifyNoInteractions(departments,users,memberships);
     }
 
     @Test void profilePatchRequiresAFieldAndOnlyUpdatesSubmittedColumn() {

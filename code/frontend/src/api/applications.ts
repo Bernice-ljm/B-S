@@ -89,3 +89,19 @@ export const applicationsApi = {
     `/workflow/tasks/${taskId}/actions`, { action, comment: comment || null, idempotencyKey: crypto.randomUUID() },
     { headers: await csrfHeaders() })).data,
 }
+
+export interface ReceiptOcrJob {
+  id:number;attachmentId:number;status:string;extractedFields:Record<string,unknown>
+  confirmedFields:Record<string,unknown>;errorCode:string|null;requestedAt:string
+  recognizedAt:string|null;confirmedAt:string|null
+}
+export interface ReceiptOcrConfirmation {
+  receiptNo:string;invoiceDate:string|null;amount:string|null;invoiceCode:string|null
+  sellerName:string|null;buyerName:string|null
+}
+export const receiptOcrApi = {
+  request: async(applicationId:number,attachmentId:number)=>(await http.post<ReceiptOcrJob>(`/applications/${applicationId}/receipt-ocr/attachments/${attachmentId}`,null,{headers:await csrfHeaders()})).data,
+  get: async(applicationId:number,jobId:number)=>(await http.get<ReceiptOcrJob>(`/applications/${applicationId}/receipt-ocr/${jobId}`)).data,
+  confirm: async(applicationId:number,jobId:number,body:ReceiptOcrConfirmation)=>(await http.post<ReceiptOcrJob>(`/applications/${applicationId}/receipt-ocr/${jobId}/confirm`,body,{headers:await csrfHeaders()})).data,
+  reject: async(applicationId:number,jobId:number)=>(await http.post<ReceiptOcrJob>(`/applications/${applicationId}/receipt-ocr/${jobId}/reject`,null,{headers:await csrfHeaders()})).data,
+}

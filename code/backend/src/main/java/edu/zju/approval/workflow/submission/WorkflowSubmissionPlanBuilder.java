@@ -18,6 +18,7 @@ import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Map;
+import java.util.List;
 
 import static edu.zju.approval.workflow.submission.WorkflowSubmissionException.Reason;
 
@@ -54,7 +55,7 @@ public final class WorkflowSubmissionPlanBuilder {
                     ? ConditionEvaluationContext.fromDraft(definition, custom, expression)
                     : ConditionEvaluationContext.fromFieldValues(definition.conditionFields(), Map.of(), expression);
             boolean applies = conditionEvaluator.evaluate(expression, context);
-            ApproverResolutionResult.ResolvedApprover approver = null;
+            List<ApproverResolutionResult.ResolvedApprover> approvers = List.of();
             boolean first = false;
             if (applies) {
                 var resolution = approverResolver.resolve(new ApproverResolutionRequest(node.approverRule(),
@@ -63,17 +64,20 @@ public final class WorkflowSubmissionPlanBuilder {
                     throw new WorkflowSubmissionException(Reason.APPROVER_RESOLUTION_FAILED,
                             "approver resolution failed at node " + node.sequenceNo() + ": " + failure.reason());
                 }
-                var approvers = ((ApproverResolutionResult.Success) resolution).approvers();
-                if (approvers.size() != 1) {
+                approvers = ((ApproverResolutionResult.Success) resolution).approvers();
+                int minimum = node.approvalMode() == edu.zju.approval.workflow.runtime.ApprovalMode.SINGLE ? 1 : 2;
+                if (approvers.size() < minimum
+                        || (node.approvalMode() == edu.zju.approval.workflow.runtime.ApprovalMode.SINGLE
+                        && approvers.size() != 1)) {
                     throw new WorkflowSubmissionException(Reason.APPROVER_CARDINALITY_INVALID,
-                            "node " + node.sequenceNo() + " must resolve exactly one approver");
+                            "node " + node.sequenceNo() + " has invalid approver cardinality for "
+                                    + node.approvalMode());
                 }
-                approver = approvers.getFirst();
                 first = !foundFirst;
                 foundFirst = true;
             }
             planned.add(new WorkflowSubmissionPlan.PlannedNode(
-                    snapshotCodec.freezeRule(frozenDefinition, node, applies), approver, first));
+                    snapshotCodec.freezeRule(frozenDefinition, node, applies), approvers, first));
         }
         if (!foundFirst) {
             throw new WorkflowSubmissionException(Reason.NO_APPLICABLE_NODE,

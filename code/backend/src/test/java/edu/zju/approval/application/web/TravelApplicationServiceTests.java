@@ -118,7 +118,7 @@ class TravelApplicationServiceTests {
         LocalDateTime end = LocalDateTime.of(2026, 12, 15, 17, 0);
         when(mapper.findDetailHeader(41)).thenReturn(Optional.of(new ApplicationDetailHeader(
                 41, "A41", ApplicationType.TRAVEL, 7, "Trip", "notes", 12345L,
-                null, null, ApplicationStatus.DRAFT, 0, "Applicant", "R&D",
+                null, null, null, ApplicationStatus.DRAFT, 0, "Applicant", "R&D",
                 null, start.minusDays(1), null)));
         when(mapper.isParticipant(41, 7)).thenReturn(true);
         when(mapper.findTravelDetail(41)).thenReturn(Optional.of(new TravelDetailRow(
