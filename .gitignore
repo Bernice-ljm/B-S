@@ -1,6 +1,33 @@
-# Locally downloaded assistant skill repositories; not part of the coursework source.
+# Locally downloaded tool repositories; not part of the coursework source.
 designdoc-master/
 nature-skills-main/
+gsap-skills/
+gsap-skills-main.zip
+taste-skill-main/
+.agents/
+.codex/
+.codex-temp/
+.impeccable/
+AGENTS.md
+skills-lock.json
+
+# Other courses and locally retained reference material
+3240105697_李京蔓_Web性能实验/
+3240105697_李京蔓_Web性能实验.zip
+B_S体系软件设计_20261219/
+Java 与 ASP.NET Core 网站性能对比与调优作业（2026秋冬） (1).md
+assignment(2026).pdf
+PDF合并.pdf
+
+# Internal staged reviews and raw evidence are retained locally, not published
+# as part of the coursework source archive. Final delivery documents remain
+# eligible under docs/final-delivery/.
+docs/6A-*.md
+docs/work/
+docs/bonus-upgrade/
+docs/design-assets/
+docs/*中期设计文档*/
+docs/*中期设计文档*.zip
 
 # Local environment and secrets
 .env

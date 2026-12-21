@@ -6,6 +6,7 @@ import edu.zju.approval.user.UserIdentityService;
 import edu.zju.approval.user.MembershipRequestMapper;
 import edu.zju.approval.user.DepartmentReapplicationService;
 import edu.zju.approval.organization.DepartmentMapper;
+import edu.zju.approval.role.RoleMapper;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.Valid;
@@ -42,6 +43,7 @@ public class AuthController {
     private final UserIdentityService userIdentityService;
     private final DepartmentMapper departmentMapper;
     private final MembershipRequestMapper membershipRequestMapper;
+    private final RoleMapper roleMapper;
     private final DepartmentReapplicationService reapplicationService;
     private final SessionAuthenticationStrategy sessionAuthenticationStrategy;
     private final SecurityContextRepository securityContextRepository;
@@ -52,6 +54,7 @@ public class AuthController {
             UserIdentityService userIdentityService,
             DepartmentMapper departmentMapper,
             MembershipRequestMapper membershipRequestMapper,
+            RoleMapper roleMapper,
             DepartmentReapplicationService reapplicationService,
             SessionAuthenticationStrategy sessionAuthenticationStrategy,
             SecurityContextRepository securityContextRepository) {
@@ -60,15 +63,22 @@ public class AuthController {
         this.userIdentityService = userIdentityService;
         this.departmentMapper = departmentMapper;
         this.membershipRequestMapper = membershipRequestMapper;
+        this.roleMapper = roleMapper;
         this.reapplicationService = reapplicationService;
         this.sessionAuthenticationStrategy = sessionAuthenticationStrategy;
         this.securityContextRepository = securityContextRepository;
     }
 
     @GetMapping("/registration-options")
-    Map<String, List<DepartmentOption>> registrationOptions() {
-        return Map.of("departments", departmentMapper.findActiveForRegistration().stream()
-                .map(d -> new DepartmentOption(d.id(), d.departmentCode(), d.name())).toList());
+    Map<String, Object> registrationOptions() {
+        var roles = RegistrationRolePolicy.options().stream()
+                .filter(option -> roleMapper.findByRoleKey(option.roleKey())
+                        .map(role -> "ACTIVE".equals(role.status())).orElse(false))
+                .toList();
+        return Map.of(
+                "departments", departmentMapper.findActiveForRegistration().stream()
+                        .map(d -> new DepartmentOption(d.id(), d.departmentCode(), d.name())).toList(),
+                "roles", roles);
     }
 
     @PostMapping("/register")

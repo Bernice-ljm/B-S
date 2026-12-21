@@ -44,7 +44,7 @@ public record WorkflowSubmissionPlan(WorkflowDefinitionSnapshot definitionSnapsh
 
         public boolean applicable() { return !approvers.isEmpty(); }
 
-        /** Compatibility accessor for legacy single-approver callers. */
+        /** Returns the approver for a single-approver node. */
         public ApproverResolutionResult.ResolvedApprover approver() {
             if (approvers.size() != 1) {
                 throw new IllegalStateException("node does not have exactly one approver");

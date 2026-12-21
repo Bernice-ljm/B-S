@@ -175,10 +175,10 @@ test('two browser sessions discover an approval change without refresh and do no
     await approver.getByPlaceholder('申请编号或标题').fill(title)
     await approver.getByRole('button', { name: '查询' }).click()
     await approver.getByRole('row').filter({ hasText: title })
-      .getByRole('button', { name: '查看并处理' }).click()
+      .getByRole('link', { name: '查看并处理' }).click()
     await approver.getByPlaceholder('填写审批意见').fill('轮询双 Session 审批通过')
     await approver.getByRole('button', { name: '通过', exact: true }).click()
-    await approver.getByRole('dialog').getByRole('button', { name: 'OK' }).click()
+    await approver.getByRole('dialog').getByRole('button', { name: '确认', exact: true }).click()
     await expect(approver.getByText('审批结果已保存')).toBeVisible()
 
     const notice = applicant.locator('.polling-notification-change')

@@ -20,7 +20,7 @@
     <select id="findActiveForRegistration" resultType="edu.zju.approval.organization.DepartmentRecord">
         SELECT id, department_code, name, parent_id, status, created_at, updated_at
         FROM departments
-        WHERE status = 'ACTIVE'
+        WHERE status = 'ACTIVE' AND department_code &lt;&gt; 'ORGANIZATION_SCOPE'
         ORDER BY name, id
     </select>
 

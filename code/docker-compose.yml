@@ -53,7 +53,7 @@ services:
       APP_PERSISTENCE_ENABLED: "false"
       APP_MIGRATION_ONLY: "true"
       SPRING_FLYWAY_LOCATIONS: "classpath:db/migration"
-      SPRING_FLYWAY_TARGET: "10"
+      SPRING_FLYWAY_TARGET: "12"
     networks:
       - database
     logging: *default-logging

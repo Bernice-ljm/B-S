@@ -10,10 +10,7 @@ import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Objects;
 
-/**
- * Loads all time-effective assignments for an already-validated applicant-department duty rule.
- * Candidate selection and eligibility remain the responsibility of a later policy layer.
- */
+/** Loads effective duty assignments for a department. */
 @Service
 @ConditionalOnProperty(name = "app.persistence.enabled", havingValue = "true", matchIfMissing = true)
 @Transactional(readOnly = true)
@@ -32,7 +29,6 @@ public class DepartmentDutyCandidateQuery {
         return findCandidates(departmentId, rule.dutyKey(), effectiveAt);
     }
 
-    /** Loads raw candidates for a fixed workflow scope without selecting an approver. */
     public List<ApproverCandidateRecord> findFixedDepartmentCandidates(
             long departmentId,
             FixedDepartmentDutyRule rule,

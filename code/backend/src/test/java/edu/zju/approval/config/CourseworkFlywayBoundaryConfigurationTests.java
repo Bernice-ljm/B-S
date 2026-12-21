@@ -12,7 +12,7 @@ class CourseworkFlywayBoundaryConfigurationTests {
         Flyway flyway = Flyway.configure()
                 .dataSource("jdbc:mysql://127.0.0.1:1/not_connected", "unused", "unused")
                 .locations(CourseworkFlywayBoundaryConfiguration.COURSEWORK_LOCATION)
-                .target("10")
+                .target("12")
                 .load();
 
         assertThatCode(() -> CourseworkFlywayBoundaryConfiguration.validateCourseworkBoundary(flyway))
@@ -50,7 +50,7 @@ class CourseworkFlywayBoundaryConfigurationTests {
         Flyway flyway = Flyway.configure()
                 .dataSource("jdbc:mysql://127.0.0.1:1/not_connected", "unused", "unused")
                 .locations(CourseworkFlywayBoundaryConfiguration.COURSEWORK_LOCATION)
-                .target("11")
+                .target("13")
                 .load();
 
         assertThatThrownBy(() -> CourseworkFlywayBoundaryConfiguration.validateCourseworkBoundary(flyway))
@@ -63,7 +63,7 @@ class CourseworkFlywayBoundaryConfigurationTests {
         Flyway flyway = Flyway.configure()
                 .dataSource("jdbc:mysql://127.0.0.1:1/not_connected", "unused", "unused")
                 .locations("classpath:db/other")
-                .target("10")
+                .target("12")
                 .load();
 
         assertThatThrownBy(() -> CourseworkFlywayBoundaryConfiguration.validateCourseworkBoundary(flyway))

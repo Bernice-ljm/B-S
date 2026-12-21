@@ -12,10 +12,7 @@ import static edu.zju.approval.workflow.approver.ApproverResolutionResult.Failur
 import static edu.zju.approval.workflow.approver.ApproverResolutionResult.ResolvedApprover;
 import static edu.zju.approval.workflow.approver.ApproverResolutionResult.SourceType;
 
-/**
- * Applies the single-approver policy to raw candidate facts. It does not create workflow state or
- * persist the resolution.
- */
+/** Resolves eligible approvers for a workflow rule. */
 @Service
 @ConditionalOnProperty(name = "app.persistence.enabled", havingValue = "true", matchIfMissing = true)
 public final class DefaultApproverResolver implements ApproverResolver {
@@ -92,7 +89,6 @@ public final class DefaultApproverResolver implements ApproverResolver {
         if (primaryCandidates.isEmpty()) {
             return failure(FailureReason.NO_CANDIDATES, diagnostics);
         }
-        // Ambiguity is a configuration fact. Do not hide it by filtering or ordering assignments.
         if (primaryCandidates.size() > 1) {
             return failure(FailureReason.AMBIGUOUS_CANDIDATES, diagnostics);
         }
@@ -172,8 +168,6 @@ public final class DefaultApproverResolver implements ApproverResolver {
                         candidate -> candidate.departmentStatus() != DepartmentStatus.ACTIVE)),
                 DiagnosticCount.available(count(immutableCandidates,
                         candidate -> candidate.positionStatus() != ApprovalPositionStatus.ACTIVE)),
-                // The repository already applies the effective-period predicate, so excluded rows
-                // are intentionally not observable at this layer.
                 DiagnosticCount.unavailable(),
                 DiagnosticCount.available(count(immutableCandidates,
                         candidate -> candidate.userId() == request.applicantId())),

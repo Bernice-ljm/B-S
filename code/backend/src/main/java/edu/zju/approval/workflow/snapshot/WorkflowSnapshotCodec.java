@@ -1,8 +1,5 @@
 package edu.zju.approval.workflow.snapshot;
 
-import com.fasterxml.jackson.core.JsonParser;
-import com.fasterxml.jackson.core.StreamReadConstraints;
-import com.fasterxml.jackson.databind.DeserializationFeature;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ArrayNode;
@@ -34,9 +31,6 @@ import edu.zju.approval.workflow.definition.condition.ConditionValue;
 import edu.zju.approval.workflow.runtime.ApprovalMode;
 import org.springframework.stereotype.Component;
 
-import java.math.BigDecimal;
-import java.nio.charset.StandardCharsets;
-import java.security.MessageDigest;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -48,9 +42,8 @@ import java.util.Set;
 import static edu.zju.approval.workflow.snapshot.SnapshotCodecException.Reason;
 
 @Component
-public final class WorkflowSnapshotCodec {
+public final class WorkflowSnapshotCodec extends WorkflowSnapshotJsonSupport {
     public static final int SCHEMA_VERSION = 1;
-    private static final int MAX_JSON_DEPTH = 64;
 
     private static final Set<String> DEFINITION_FIELDS = Set.of(
             "schemaVersion", "businessType", "source", "effectiveAt", "conditionFields", "nodes");
@@ -69,27 +62,13 @@ public final class WorkflowSnapshotCodec {
     private static final Set<String> FIXED_DUTY_FIELDS = Set.of("type", "departmentCode", "dutyKey");
     private static final Set<String> DIRECT_USER_FIELDS = Set.of("type", "userId");
     private static final Set<String> DIRECT_USERS_FIELDS = Set.of("type", "userIds");
-    private static final Set<String> CONDITION_DOCUMENT_FIELDS = Set.of("schemaVersion", "root");
-    private static final Set<String> CONDITION_ALWAYS_FIELDS = Set.of("type");
-    private static final Set<String> CONDITION_COMPOSITE_FIELDS = Set.of("type", "conditions");
-    private static final Set<String> CONDITION_COMPARISON_FIELDS = Set.of("type", "field", "operator", "value");
 
-    private final ObjectMapper objectMapper;
     private final WorkflowDefinitionValidator definitionValidator = new WorkflowDefinitionValidator();
-    private final ConditionExpressionParser conditionParser;
+    private final WorkflowConditionSnapshotCodec conditionCodec;
 
-    @SuppressWarnings("deprecation")
     public WorkflowSnapshotCodec(ObjectMapper objectMapper) {
-        if (objectMapper == null) {
-            throw new IllegalArgumentException("object mapper is required");
-        }
-        this.objectMapper = objectMapper.copy()
-                .enable(JsonParser.Feature.STRICT_DUPLICATE_DETECTION)
-                .enable(DeserializationFeature.USE_BIG_DECIMAL_FOR_FLOATS);
-        this.objectMapper.getFactory().setStreamReadConstraints(StreamReadConstraints.builder()
-                .maxNestingDepth(MAX_JSON_DEPTH)
-                .build());
-        this.conditionParser = new ConditionExpressionParser(this.objectMapper);
+        super(objectMapper);
+        this.conditionCodec = new WorkflowConditionSnapshotCodec(this.objectMapper);
     }
 
     public WorkflowDefinitionSnapshot freezeDefinition(WorkflowPlanDefinition definition, Instant effectiveAt) {
@@ -178,7 +157,7 @@ public final class WorkflowSnapshotCodec {
             ApprovalMode approvalMode = enumValue(root, "approvalMode", ApprovalMode.class);
             ApproverRuleDefinition approverRule = readApproverRule(requiredObject(root, "approverRule"));
             JsonNode conditionNode = requiredObject(root, "condition");
-            ConditionRuleSource condition = readStandaloneCondition(conditionNode);
+            ConditionRuleSource condition = conditionCodec.readStandaloneCondition(conditionNode);
             boolean conditionResult = requiredBoolean(root, "conditionResult");
             var node = new WorkflowNodeDefinition(reference, sequenceNo, nodeName, approvalMode,
                     approverRule, condition);
@@ -244,7 +223,7 @@ public final class WorkflowSnapshotCodec {
         value.put("nodeName", node.nodeName());
         value.put("approvalMode", node.approvalMode().name());
         value.set("approverRule", writeApproverRule(node.approverRule()));
-        value.set("condition", standaloneConditionDocument(node.conditionRule()));
+        value.set("condition", conditionCodec.standaloneConditionDocument(node.conditionRule()));
         return value;
     }
 
@@ -258,7 +237,7 @@ public final class WorkflowSnapshotCodec {
         value.put("nodeName", node.nodeName());
         value.put("approvalMode", node.approvalMode().name());
         value.set("approverRule", writeApproverRule(node.approverRule()));
-        value.set("condition", writeCondition(node.conditionRule(), fields));
+        value.set("condition", conditionCodec.writeCondition(node.conditionRule(), fields));
         return value;
     }
 
@@ -433,148 +412,11 @@ public final class WorkflowSnapshotCodec {
                     positiveInt(value, "sequenceNo"), requiredText(value, "nodeName"),
                     enumValue(value, "approvalMode", ApprovalMode.class),
                     readApproverRule(requiredObject(value, "approverRule")),
-                    readCondition(requiredObject(value, "condition"), fields)));
+                    conditionCodec.readCondition(requiredObject(value, "condition"), fields)));
         }
         return List.copyOf(result);
     }
 
-    private ObjectNode writeCondition(ConditionRuleSource source,
-                                      Map<String, ConditionFieldDefinition> fields) {
-        ConditionExpression expression;
-        try {
-            expression = conditionParser.parse(source, fields);
-        } catch (RuntimeException ex) {
-            throw failure(Reason.SEMANTIC_VALIDATION, "condition rule cannot be snapshotted", ex);
-        }
-        ObjectNode document = object();
-        document.put("schemaVersion", SCHEMA_VERSION);
-        document.set("root", writeConditionExpression(expression));
-        return document;
-    }
-
-    private ObjectNode writeConditionExpression(ConditionExpression expression) {
-        ObjectNode value = object();
-        switch (expression) {
-            case ConditionExpression.Always ignored -> value.put("type", "ALWAYS");
-            case ConditionExpression.AllOf all -> {
-                value.put("type", "ALL_OF");
-                ArrayNode conditions = array();
-                all.conditions().stream().map(this::writeConditionExpression).forEach(conditions::add);
-                value.set("conditions", conditions);
-            }
-            case ConditionExpression.AnyOf any -> {
-                value.put("type", "ANY_OF");
-                ArrayNode conditions = array();
-                any.conditions().stream().map(this::writeConditionExpression).forEach(conditions::add);
-                value.set("conditions", conditions);
-            }
-            case ConditionExpression.Comparison comparison -> {
-                value.put("type", "COMPARISON");
-                value.put("field", comparison.field().fieldKey());
-                value.put("operator", comparison.operator().name());
-                value.set("value", writeConditionValue(comparison.expectedValue()));
-            }
-        }
-        return value;
-    }
-
-    private JsonNode writeConditionValue(ConditionValue value) {
-        return switch (value) {
-            case ConditionValue.StringValue item -> JsonNodeFactory.instance.textNode(item.value());
-            case ConditionValue.IntegerValue item -> JsonNodeFactory.instance.numberNode(item.value());
-            case ConditionValue.DecimalValue item -> JsonNodeFactory.instance.numberNode(item.value());
-            case ConditionValue.DateValue item -> JsonNodeFactory.instance.textNode(item.value().toString());
-            case ConditionValue.DateTimeValue item -> JsonNodeFactory.instance.textNode(item.value().toString());
-            case ConditionValue.BooleanValue item -> JsonNodeFactory.instance.booleanNode(item.value());
-            case ConditionValue.ValueList list -> {
-                ArrayNode array = array();
-                list.values().stream().map(this::writeConditionValue).forEach(array::add);
-                yield array;
-            }
-        };
-    }
-
-    private ConditionRuleSource readCondition(JsonNode document,
-                                              Map<String, ConditionFieldDefinition> fields) {
-        String canonical = canonicalString(document);
-        ConditionExpression expression;
-        try {
-            expression = conditionParser.parse(new JsonConditionRuleSource(canonical), fields);
-        } catch (RuntimeException ex) {
-            throw failure(Reason.SEMANTIC_VALIDATION, "condition snapshot is invalid", ex);
-        }
-        return expression instanceof ConditionExpression.Always
-                ? AlwaysCondition.INSTANCE : new JsonConditionRuleSource(canonical);
-    }
-
-    private ConditionRuleSource readStandaloneCondition(JsonNode document) {
-        validateStandaloneConditionDocument(document);
-        return "ALWAYS".equals(document.path("root").path("type").asText())
-                ? AlwaysCondition.INSTANCE
-                : new JsonConditionRuleSource(canonicalString(document));
-    }
-
-    private ObjectNode standaloneConditionDocument(ConditionRuleSource source) {
-        if (source instanceof AlwaysCondition) {
-            ObjectNode document = object();
-            document.put("schemaVersion", SCHEMA_VERSION);
-            ObjectNode root = object();
-            root.put("type", "ALWAYS");
-            document.set("root", root);
-            return document;
-        }
-        if (!(source instanceof JsonConditionRuleSource json)) {
-            throw failure(Reason.UNSUPPORTED_TYPE, "unknown condition rule source");
-        }
-        JsonNode document = readObject(json.rawJson(), "condition");
-        validateStandaloneConditionDocument(document);
-        return (ObjectNode) canonicalize(document);
-    }
-
-    private void validateStandaloneConditionDocument(JsonNode document) {
-        exactFields(document, CONDITION_DOCUMENT_FIELDS, "condition document");
-        requireVersion(document);
-        validateStandaloneConditionNode(requiredObject(document, "root"), 1, new Counter());
-    }
-
-    private void validateStandaloneConditionNode(JsonNode node, int depth, Counter counter) {
-        if (depth > ConditionExpressionParser.MAX_DEPTH || ++counter.nodes > ConditionExpressionParser.MAX_NODES) {
-            throw failure(Reason.SEMANTIC_VALIDATION, "condition complexity limit exceeded");
-        }
-        String type = requiredText(node, "type");
-        switch (type) {
-            case "ALWAYS" -> exactFields(node, CONDITION_ALWAYS_FIELDS, "ALWAYS condition");
-            case "ALL_OF", "ANY_OF" -> {
-                exactFields(node, CONDITION_COMPOSITE_FIELDS, type + " condition");
-                JsonNode children = requiredArray(node, "conditions");
-                if (children.isEmpty()) {
-                    throw failure(Reason.STRUCTURE, type + " conditions must not be empty");
-                }
-                children.forEach(child -> validateStandaloneConditionNode(child, depth + 1, counter));
-            }
-            case "COMPARISON" -> {
-                exactFields(node, CONDITION_COMPARISON_FIELDS, "COMPARISON condition");
-                requiredText(node, "field");
-                enumValue(node, "operator",
-                        edu.zju.approval.workflow.definition.condition.ComparisonOperator.class);
-                JsonNode value = node.get("value");
-                if (value == null || value.isNull() || value.isObject()
-                        || (value.isArray() && value.isEmpty())) {
-                    throw failure(Reason.STRUCTURE, "comparison value has an invalid JSON shape");
-                }
-                if (value.isArray()) {
-                    JsonNode first = value.get(0);
-                    value.forEach(item -> {
-                        if (item.isContainerNode() || item.getNodeType() != first.getNodeType()) {
-                            throw failure(Reason.STRUCTURE,
-                                    "comparison value array must be flat and type-homogeneous");
-                        }
-                    });
-                }
-            }
-            default -> throw failure(Reason.UNSUPPORTED_TYPE, "unknown condition node type: " + type);
-        }
-    }
 
     private void validateStandaloneNode(WorkflowVersionReference source, WorkflowNodeDefinition node) {
         requireMatchingReferenceKinds(source, node.reference());
@@ -599,62 +441,6 @@ public final class WorkflowSnapshotCodec {
         }
     }
 
-    private JsonNode readObject(String json, String description) {
-        if (json == null || json.isBlank()) {
-            throw failure(Reason.JSON_FORMAT, description + " JSON is required");
-        }
-        try {
-            JsonNode value = objectMapper.readTree(json);
-            if (value == null || !value.isObject()) {
-                throw failure(Reason.STRUCTURE, description + " must be a JSON object");
-            }
-            return value;
-        } catch (SnapshotCodecException ex) {
-            throw ex;
-        } catch (Exception ex) {
-            throw failure(Reason.JSON_FORMAT, description + " JSON is malformed", ex);
-        }
-    }
-
-    private String canonicalString(JsonNode value) {
-        try {
-            return objectMapper.writeValueAsString(canonicalize(value));
-        } catch (Exception ex) {
-            throw failure(Reason.JSON_FORMAT, "snapshot cannot be serialized", ex);
-        }
-    }
-
-    private JsonNode canonicalize(JsonNode value) {
-        if (value.isObject()) {
-            ObjectNode sorted = object();
-            var names = new ArrayList<String>();
-            value.fieldNames().forEachRemaining(names::add);
-            names.sort(String::compareTo);
-            names.forEach(name -> sorted.set(name, canonicalize(value.get(name))));
-            return sorted;
-        }
-        if (value.isArray()) {
-            ArrayNode array = array();
-            value.forEach(item -> array.add(canonicalize(item)));
-            return array;
-        }
-        if (value.isBigDecimal()) {
-            BigDecimal decimal = value.decimalValue().stripTrailingZeros();
-            return JsonNodeFactory.instance.numberNode(decimal.scale() < 0 ? decimal.setScale(0) : decimal);
-        }
-        return value;
-    }
-
-    private static String sha256(String canonicalJson) {
-        try {
-            byte[] digest = MessageDigest.getInstance("SHA-256")
-                    .digest(canonicalJson.getBytes(StandardCharsets.UTF_8));
-            return "sha256:" + java.util.HexFormat.of().formatHex(digest);
-        } catch (Exception ex) {
-            throw new IllegalStateException("SHA-256 is unavailable", ex);
-        }
-    }
-
     private void requireVersion(JsonNode root) {
         JsonNode version = root.get("schemaVersion");
         if (version == null || !version.isIntegralNumber() || !version.canConvertToInt()
@@ -663,114 +449,4 @@ public final class WorkflowSnapshotCodec {
         }
     }
 
-    private static void exactFields(JsonNode object, Set<String> expected, String description) {
-        if (!object.isObject()) {
-            throw failure(Reason.STRUCTURE, description + " must be an object");
-        }
-        var actual = new java.util.HashSet<String>();
-        object.fieldNames().forEachRemaining(actual::add);
-        if (!actual.equals(expected)) {
-            throw failure(Reason.STRUCTURE,
-                    description + " fields differ; expected " + expected + " but found " + actual);
-        }
-    }
-
-    private static JsonNode requiredObject(JsonNode parent, String field) {
-        JsonNode value = parent.get(field);
-        if (value == null || !value.isObject()) {
-            throw failure(Reason.STRUCTURE, field + " must be an object");
-        }
-        return value;
-    }
-
-    private static JsonNode requiredArray(JsonNode parent, String field) {
-        JsonNode value = parent.get(field);
-        if (value == null || !value.isArray()) {
-            throw failure(Reason.STRUCTURE, field + " must be an array");
-        }
-        return value;
-    }
-
-    private static String requiredText(JsonNode parent, String field) {
-        JsonNode value = parent.get(field);
-        if (value == null || !value.isTextual() || value.textValue().isBlank()) {
-            throw failure(Reason.STRUCTURE, field + " must be a non-blank string");
-        }
-        return value.textValue();
-    }
-
-    private static String requiredHash(JsonNode parent, String field) {
-        String value = requiredText(parent, field);
-        if (!value.matches("sha256:[0-9a-f]{64}")) {
-            throw failure(Reason.STRUCTURE, field + " must be a sha256 hash");
-        }
-        return value;
-    }
-
-    private static boolean requiredBoolean(JsonNode parent, String field) {
-        JsonNode value = parent.get(field);
-        if (value == null || !value.isBoolean()) {
-            throw failure(Reason.STRUCTURE, field + " must be a boolean");
-        }
-        return value.booleanValue();
-    }
-
-    private static long positiveLong(JsonNode parent, String field) {
-        JsonNode value = parent.get(field);
-        if (value == null || !value.isIntegralNumber() || !value.canConvertToLong() || value.longValue() <= 0) {
-            throw failure(Reason.STRUCTURE, field + " must be a positive integer");
-        }
-        return value.longValue();
-    }
-
-    private static int positiveInt(JsonNode parent, String field) {
-        JsonNode value = parent.get(field);
-        if (value == null || !value.isIntegralNumber() || !value.canConvertToInt() || value.intValue() <= 0) {
-            throw failure(Reason.STRUCTURE, field + " must be a positive integer");
-        }
-        return value.intValue();
-    }
-
-    private static <E extends Enum<E>> E enumValue(JsonNode parent, String field, Class<E> type) {
-        String value = requiredText(parent, field);
-        try {
-            return Enum.valueOf(type, value);
-        } catch (IllegalArgumentException ex) {
-            throw failure(Reason.UNSUPPORTED_TYPE, "unknown " + field + ": " + value, ex);
-        }
-    }
-
-    private static Instant canonicalInstant(String value) {
-        try {
-            Instant instant = Instant.parse(value);
-            if (!instant.toString().equals(value)) {
-                throw failure(Reason.STRUCTURE, "effectiveAt must use canonical UTC instant format");
-            }
-            return instant;
-        } catch (SnapshotCodecException ex) {
-            throw ex;
-        } catch (RuntimeException ex) {
-            throw failure(Reason.STRUCTURE, "effectiveAt must be an ISO-8601 UTC instant", ex);
-        }
-    }
-
-    private ObjectNode object() {
-        return objectMapper.createObjectNode();
-    }
-
-    private ArrayNode array() {
-        return objectMapper.createArrayNode();
-    }
-
-    private static SnapshotCodecException failure(Reason reason, String message) {
-        return new SnapshotCodecException(reason, message);
-    }
-
-    private static SnapshotCodecException failure(Reason reason, String message, Throwable cause) {
-        return new SnapshotCodecException(reason, message, cause);
-    }
-
-    private static final class Counter {
-        private int nodes;
-    }
 }

@@ -1,5 +1,7 @@
 package edu.zju.approval.admin;
 
+import edu.zju.approval.auth.RegistrationRoleOption;
+
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Map;
@@ -13,7 +15,8 @@ public final class AdminModels {
                                         long assignedUserCount, long activeChildCount,
                                         LocalDateTime createdAt, LocalDateTime updatedAt) { }
     public record IdentityRequestSummary(long id, String requestType, String status,
-                                         DepartmentView requestedDepartment, String reviewReason,
+                                         DepartmentView requestedDepartment, RegistrationRoleOption requestedRole,
+                                         String reviewReason,
                                          LocalDateTime createdAt, Long reviewedBy,
                                          LocalDateTime reviewedAt) { }
     public record UserView(long userId, String username, String fullName, String email, String status,
@@ -21,8 +24,11 @@ public final class AdminModels {
                            LocalDateTime createdAt, LocalDateTime updatedAt,
                            IdentityRequestSummary recentIdentityRequest) { }
     public record ReviewView(long id, UserView user, String requestType, String status,
-                             DepartmentView requestedDepartment, String reviewReason,
+                             DepartmentView requestedDepartment, RegistrationRoleOption requestedRole,
+                             String reviewReason,
                              LocalDateTime createdAt, Long reviewedBy, LocalDateTime reviewedAt) { }
+    public record ReviewDepartmentGroup(Long departmentId, String departmentName, long pendingCount,
+                                        boolean organizationWide) { }
     public record PageView<T>(List<T> items, int page, int size, long total) { }
     public record RoleView(String roleKey, String displayName, String status) { }
     public record AuditView(long id, String operationId, String actorKind, Long actorId,

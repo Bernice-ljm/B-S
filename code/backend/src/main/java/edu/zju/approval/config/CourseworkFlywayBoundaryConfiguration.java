@@ -11,7 +11,7 @@ import java.util.Arrays;
 
 @Configuration(proxyBeanMethods = false)
 public class CourseworkFlywayBoundaryConfiguration {
-    static final MigrationVersion COURSEWORK_TARGET = MigrationVersion.fromVersion("10");
+    static final MigrationVersion COURSEWORK_TARGET = MigrationVersion.fromVersion("12");
     static final String COURSEWORK_LOCATION = "classpath:db/migration";
     static final String DEFERRED_V9_RESOURCE = "db/migration/V9__add_organization_management.sql";
 
@@ -28,7 +28,7 @@ public class CourseworkFlywayBoundaryConfiguration {
         var configuration = flyway.getConfiguration();
         if (!COURSEWORK_TARGET.equals(configuration.getTarget())) {
             throw new IllegalStateException(
-                    "Flyway target must remain at the formal coursework set V1-V8 plus V10; deferred V9 is forbidden.");
+                    "Flyway target must remain at the formal coursework set V1-V8 plus V10-V12; deferred V9 is forbidden.");
         }
         String[] locations = Arrays.stream(configuration.getLocations())
                 .map(Location::getDescriptor)

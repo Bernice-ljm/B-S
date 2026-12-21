@@ -10,7 +10,7 @@ import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
 
-/** Raw lookup output. It deliberately does not represent a successful approver resolution. */
+/** Candidate records loaded for an approval rule. */
 public sealed interface ApproverCandidateLookup
         permits ApproverCandidateLookup.DirectUser, ApproverCandidateLookup.DirectUsers, ApproverCandidateLookup.DepartmentDuty,
         ApproverCandidateLookup.FixedDepartmentDuty {

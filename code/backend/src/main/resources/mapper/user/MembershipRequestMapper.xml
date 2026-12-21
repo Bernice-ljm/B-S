@@ -4,9 +4,9 @@
     <insert id="insertDepartmentJoin" parameterType="edu.zju.approval.user.NewMembershipRequestRow"
             useGeneratedKeys="true" keyProperty="id">
         INSERT INTO membership_requests
-            (user_id, request_type, requested_department_id, requested_role_id, status)
+            (user_id, request_type, requested_department_id, requested_role_id, status, reason)
         VALUES
-            (#{userId}, 'DEPARTMENT_JOIN', #{requestedDepartmentId}, NULL, 'PENDING')
+            (#{userId}, 'DEPARTMENT_JOIN', #{requestedDepartmentId}, NULL, 'PENDING', #{requestReason})
     </insert>
 
     <select id="findPendingDepartmentJoinByUserId"

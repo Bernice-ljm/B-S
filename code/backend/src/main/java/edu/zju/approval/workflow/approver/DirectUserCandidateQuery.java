@@ -8,10 +8,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.util.Objects;
 import java.util.Optional;
 
-/**
- * Resolves the user identity named by an already-validated DIRECT_USER rule.
- * Candidate eligibility remains the responsibility of a later policy layer.
- */
+/** Loads the user referenced by a direct-user rule. */
 @Service
 @ConditionalOnProperty(name = "app.persistence.enabled", havingValue = "true", matchIfMissing = true)
 @Transactional(readOnly = true)

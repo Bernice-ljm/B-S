@@ -105,6 +105,8 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.POST, "/api/auth/register").permitAll()
                         .requestMatchers("/api/auth/me", "/api/auth/logout").authenticated()
                         .requestMatchers(HttpMethod.POST, "/api/auth/department-join-requests").authenticated()
+                        .requestMatchers("/api/admin/identity-reviews/**")
+                            .hasAnyRole("ROOT_ADMIN", "SYSTEM_ADMIN", "DEPARTMENT_ADMIN")
                         .requestMatchers("/api/admin/**").hasRole("SYSTEM_ADMIN")
                         .requestMatchers(HttpMethod.GET, "/api/statistics/department").hasRole("DEPARTMENT_MANAGER")
                         .requestMatchers(HttpMethod.GET, "/api/statistics/me").authenticated()

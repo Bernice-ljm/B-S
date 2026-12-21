@@ -34,6 +34,38 @@ class UserIdentityServiceTests {
         var membership=argument(NewMembershipRequestRow.class);verify(memberships).insertDepartmentJoin(membership.capture());
         assertThat(membership.getValue().getUserId()).isEqualTo(17L);
         assertThat(membership.getValue().getRequestedDepartmentId()).isEqualTo(2L);
+        assertThat(membership.getValue().getRequestReason()).isEqualTo("@registration-role=EMPLOYEE");
+    }
+
+    @Test void registrationPersistsOnlyWhitelistedRequestedRoleMetadata() {
+        when(departments.findActiveByIdForUpdate(2L)).thenReturn(Optional.of(new DepartmentRecord(2L,"RND","研发部",null,"ACTIVE",null,null)));
+        doAnswer(i->{i.getArgument(0,NewUserRow.class).setId(18L);return 1;}).when(users).insert(any());
+        service.register(new RegistrationRequest("finance.candidate","Finance","finance@example.com",
+                "Password-123",2L,"FINANCE_APPROVER"));
+        var membership=argument(NewMembershipRequestRow.class);verify(memberships).insertDepartmentJoin(membership.capture());
+        assertThat(membership.getValue().getRequestReason()).isEqualTo("@registration-role=FINANCE_APPROVER");
+    }
+
+    @Test void organizationAdministratorRegistrationDoesNotRequireDepartmentInput() {
+        var organizationScope = new DepartmentRecord(99L,"ORGANIZATION_SCOPE","全组织",null,"ACTIVE",null,null);
+        when(departments.findByCode("ORGANIZATION_SCOPE")).thenReturn(Optional.of(organizationScope));
+        when(departments.findActiveByIdForUpdate(99L)).thenReturn(Optional.of(organizationScope));
+        doAnswer(i->{i.getArgument(0,NewUserRow.class).setId(19L);return 1;}).when(users).insert(any());
+
+        service.register(new RegistrationRequest("global.admin","Global Admin","global.admin@example.com",
+                "Password-123",null,"SYSTEM_ADMIN"));
+
+        var membership=argument(NewMembershipRequestRow.class);verify(memberships).insertDepartmentJoin(membership.capture());
+        assertThat(membership.getValue().getRequestedDepartmentId()).isEqualTo(99L);
+        assertThat(membership.getValue().getRequestReason()).isEqualTo("@registration-role=SYSTEM_ADMIN");
+    }
+
+    @Test void registrationRejectsUnknownRequestedRoleBeforeWritingIdentity() {
+        assertThatThrownBy(()->service.register(new RegistrationRequest("unknown.role","Name","unknown@example.com",
+                "Password-123",2L,"DATABASE_OWNER")))
+                .isInstanceOfSatisfying(UserIdentityException.class,e->
+                        assertThat(e.reason()).isEqualTo(UserIdentityException.Reason.REQUESTED_ROLE_UNAVAILABLE));
+        verifyNoInteractions(departments,users,memberships);
     }
 
     @Test void rejectsPasswordOverBcryptUtf8ByteLimit() {

@@ -99,11 +99,16 @@ public class AdminController {
             @RequestParam(required = false) String keyword,
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "20") int size) {
-        return service.listReviews(status, departmentId, keyword, page, size);
+        return service.listReviews(actorId(), status, departmentId, keyword, page, size);
+    }
+
+    @GetMapping("/identity-reviews/groups")
+    java.util.List<AdminModels.ReviewDepartmentGroup> reviewGroups() {
+        return service.reviewGroups(actorId());
     }
 
     @GetMapping("/identity-reviews/{requestId}")
-    AdminModels.ReviewView review(@PathVariable long requestId) { return service.review(requestId); }
+    AdminModels.ReviewView review(@PathVariable long requestId) { return service.review(actorId(), requestId); }
 
     @PostMapping("/identity-reviews/{requestId}/approve")
     AdminModels.ReviewView approve(@PathVariable long requestId, @Valid @RequestBody ReviewCommand command) {
@@ -220,9 +225,9 @@ public class AdminController {
 
     private static long actorId() { return CurrentUser.get().orElseThrow().userId(); }
 
-    public record ReviewCommand(@Size(max = 500) String reason,
+    public record ReviewCommand(@Size(max = 440) String reason,
                                 @NotBlank @Size(max = 80) String idempotencyKey) { }
-    public record RequiredCommand(@NotBlank @Size(max = 1000) String reason,
+    public record RequiredCommand(@NotBlank @Size(max = 440) String reason,
                                   @NotBlank @Size(max = 80) String idempotencyKey) { }
     public record RoleCommand(@NotBlank @Size(max = 64) String roleKey,
                               @NotBlank @Size(max = 1000) String reason,

@@ -4,7 +4,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Objects;
 
-/** Pure aggregation rule; persistence and task mutation remain outside this type. */
+/** Calculates a node result from its task results. */
 public final class WorkflowNodeOutcomeAggregator {
 
     public WorkflowNodeDecision decide(ApprovalMode mode, WorkflowNodeStatus nodeStatus,

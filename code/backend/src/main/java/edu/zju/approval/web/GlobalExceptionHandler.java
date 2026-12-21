@@ -107,7 +107,7 @@ public class GlobalExceptionHandler {
         HttpStatus status = switch (exception.reason()) {
             case IDENTITY_REVIEW_NOT_FOUND, USER_NOT_FOUND, ROLE_NOT_FOUND, DEPARTMENT_NOT_FOUND,
                     WORKFLOW_TEMPLATE_NOT_FOUND, WORKFLOW_TEMPLATE_VERSION_NOT_FOUND -> HttpStatus.NOT_FOUND;
-            case SELF_IDENTITY_REVIEW_FORBIDDEN, SELF_ACCOUNT_STATE_CHANGE_FORBIDDEN,
+            case IDENTITY_REVIEW_ACCESS_DENIED, ROOT_ADMIN_PROTECTED, SELF_IDENTITY_REVIEW_FORBIDDEN, SELF_ACCOUNT_STATE_CHANGE_FORBIDDEN,
                     SELF_ROLE_CHANGE_FORBIDDEN -> HttpStatus.FORBIDDEN;
             case INVALID_QUERY, WORKFLOW_TEMPLATE_INVALID -> HttpStatus.UNPROCESSABLE_ENTITY;
             default -> HttpStatus.CONFLICT;
@@ -120,7 +120,7 @@ public class GlobalExceptionHandler {
     ResponseEntity<ApiError> handleIdentity(UserIdentityException exception, HttpServletRequest request) {
         HttpStatus status = switch(exception.reason()) {
             case IDENTITY_ALREADY_EXISTS -> HttpStatus.CONFLICT;
-            case VALIDATION_FAILED, REQUESTED_DEPARTMENT_UNAVAILABLE -> HttpStatus.UNPROCESSABLE_ENTITY;
+            case VALIDATION_FAILED, REQUESTED_DEPARTMENT_UNAVAILABLE, REQUESTED_ROLE_UNAVAILABLE -> HttpStatus.UNPROCESSABLE_ENTITY;
             case REGISTRATION_DISABLED -> HttpStatus.FORBIDDEN;
             case REGISTRATION_SERVICE_UNAVAILABLE, PROFILE_SERVICE_UNAVAILABLE -> HttpStatus.SERVICE_UNAVAILABLE;
         };

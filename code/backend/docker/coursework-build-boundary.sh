@@ -50,6 +50,8 @@ BOOT-INF/classes/db/migration/V6__enforce_approval_log_relationships.sql
 BOOT-INF/classes/db/migration/V7__protect_published_template_versions.sql
 BOOT-INF/classes/db/migration/V8__add_identity_administration.sql
 BOOT-INF/classes/db/migration/V10__add_bonus_workflow_delegation_reminder_ocr.sql
+BOOT-INF/classes/db/migration/V11__add_hierarchical_identity_administration.sql
+BOOT-INF/classes/db/migration/V12__add_organization_registration_scope.sql
 EOF
     LC_ALL=C sort -o "$expected" "$expected"
 
@@ -60,11 +62,11 @@ EOF
 
     if ! cmp -s "$expected" "$migrations"; then
         diff -u "$expected" "$migrations" >&2 || true
-        fail "packaged JAR Migration set is not exactly V1-V8 plus formal V10"
+        fail "packaged JAR Migration set is not exactly V1-V8 plus formal V10-V12"
     fi
 
     migration_count=$(wc -l < "$migrations" | tr -d ' ')
-    echo "COURSEWORK_BUILD_BOUNDARY_JAR_OK: migration count=$migration_count; formal versions=V1-V8,V10; V9 count=0"
+    echo "COURSEWORK_BUILD_BOUNDARY_JAR_OK: migration count=$migration_count; formal versions=V1-V8,V10-V12; V9 count=0"
 }
 
 case ${1:-} in

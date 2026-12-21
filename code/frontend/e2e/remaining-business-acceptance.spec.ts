@@ -38,11 +38,12 @@ async function approveByTitle(page: Page, username: string, title: string, opini
   await page.getByPlaceholder('申请编号或标题').fill(title)
   await page.getByRole('button', { name: '查询' }).click()
   expect((await response).status()).toBe(200)
-  await page.getByRole('row').filter({ hasText: title }).getByRole('button', { name: '查看并处理' }).click()
+  await page.getByRole('row').filter({ hasText: title }).getByRole('link', { name: '查看并处理' }).click()
   await page.getByPlaceholder('填写审批意见').fill(opinion)
   await page.getByRole('button', { name: '通过', exact: true }).click()
-  await page.getByRole('dialog').getByRole('button', { name: 'OK' }).click()
+  await page.getByRole('dialog').getByRole('button', { name: '确认', exact: true }).click()
   await expect(page.getByText('审批结果已保存')).toBeVisible()
+  await page.getByRole('dialog').getByRole('button', { name: '确认', exact: true }).click()
   await logout(page)
 }
 

@@ -8,6 +8,8 @@ public enum SystemRole {
     DEPARTMENT_MANAGER,
     FINANCE_APPROVER,
     ENTERPRISE_APPROVER,
+    DEPARTMENT_ADMIN,
+    ROOT_ADMIN,
     SYSTEM_ADMIN;
 
     public String roleKey() { return name(); }

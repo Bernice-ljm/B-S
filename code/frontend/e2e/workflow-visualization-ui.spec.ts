@@ -128,6 +128,10 @@ async function installApi(page: Page, options: { failSave?: boolean } = {}) {
   return { getSavedBody: () => savedBody }
 }
 
+async function acknowledgeFeedback(page: Page) {
+  await page.getByRole('dialog').getByRole('button', { name: '确认', exact: true }).click()
+}
+
 test('linear preview selects, reorders, saves and publishes without inventing branches', async ({ page }) => {
   test.setTimeout(30_000)
   page.on('pageerror', error => console.error('browser page error:', error.message))
@@ -153,6 +157,7 @@ test('linear preview selects, reorders, saves and publishes without inventing br
 
   await page.getByRole('button', { name: '保存草稿' }).click()
   await expect(page.getByText('草稿已保存')).toBeVisible()
+  await acknowledgeFeedback(page)
   const saved = api.getSavedBody() as { expectedDefinitionHash: string; nodes: TemplateNode[] }
   expect(saved.expectedDefinitionHash).toBe('hash-1')
   expect(saved.nodes.map(node => node.nodeName)).toEqual(['财务复核', '部门初审'])
@@ -168,6 +173,7 @@ test('linear preview selects, reorders, saves and publishes without inventing br
   await expect(page.getByRole('dialog').locator('.flow-node strong')).toHaveText(['财务复核', '部门初审'])
   await page.getByRole('dialog').getByRole('button', { name: '确认发布' }).click()
   await expect(page.getByText('模板版本已发布')).toBeVisible()
+  await acknowledgeFeedback(page)
   await expect(page.getByText('只读版本')).toBeVisible()
   await expect(page.getByRole('button', { name: '保存草稿' })).toHaveCount(0)
   await expect(page.getByRole('button', { name: '新增节点' })).toHaveCount(0)
@@ -190,6 +196,7 @@ test('boundary moves, empty state and save conflicts preserve the edited node', 
   await nodeNameInput.fill('财务复核（未保存）')
   await page.getByRole('button', { name: '保存草稿' }).click()
   await expect(page.getByText('草稿已被其他管理员修改，请重新加载')).toBeVisible()
+  await acknowledgeFeedback(page)
   await expect(nodeNameInput).toHaveValue('财务复核（未保存）')
   await expect(preview.locator('.flow-node strong').last()).toHaveText('财务复核（未保存）')
 

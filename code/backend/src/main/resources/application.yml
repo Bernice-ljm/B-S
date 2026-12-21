@@ -20,7 +20,7 @@ spring:
   flyway:
     enabled: true
     locations: classpath:db/migration
-    target: "10"
+    target: "12"
     encoding: UTF-8
     baseline-on-migrate: false
     clean-disabled: true

@@ -5,10 +5,16 @@ public final class NewMembershipRequestRow {
     private Long id;
     private final long userId;
     private final long requestedDepartmentId;
+    private final String requestReason;
 
     public NewMembershipRequestRow(long userId, long requestedDepartmentId) {
+        this(userId, requestedDepartmentId, null);
+    }
+
+    public NewMembershipRequestRow(long userId, long requestedDepartmentId, String requestReason) {
         this.userId = userId;
         this.requestedDepartmentId = requestedDepartmentId;
+        this.requestReason = requestReason;
     }
 
     public Long getId() {
@@ -25,5 +31,9 @@ public final class NewMembershipRequestRow {
 
     public long getRequestedDepartmentId() {
         return requestedDepartmentId;
+    }
+
+    public String getRequestReason() {
+        return requestReason;
     }
 }
