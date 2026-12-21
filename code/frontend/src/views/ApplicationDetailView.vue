@@ -88,6 +88,25 @@ const terminal = computed(
     data.value &&
     ["APPROVED", "REJECTED", "WITHDRAWN"].includes(data.value.status),
 );
+const statusText: Record<string, string> = {
+  DRAFT: "草稿",
+  IN_APPROVAL: "审批中",
+  APPROVED: "已通过",
+  REJECTED: "已驳回",
+  WITHDRAWN: "已撤回",
+};
+const typeText: Record<string, string> = {
+  PROCUREMENT: "采购申请",
+  TRAVEL: "差旅申请",
+  REIMBURSEMENT: "报销申请",
+  CUSTOM: "自定义申请",
+};
+const statusTagType = computed(() => {
+  if (data.value?.status === "APPROVED") return "success";
+  if (data.value?.status === "REJECTED") return "danger";
+  if (data.value?.status === "IN_APPROVAL") return "warning";
+  return "info";
+});
 const generalAttachments = computed(
   () =>
     data.value?.attachments.filter(
@@ -250,7 +269,8 @@ onMounted(load);
         <div>
           <h1>{{ data.title }}</h1>
           <p class="muted">
-            {{ data.applicantName }} · {{ data.departmentName }}
+            {{ data.applicationNo }} · {{ data.applicantName }} ·
+            {{ data.departmentName }}
           </p>
         </div>
         <div class="heading-actions">
@@ -282,7 +302,9 @@ onMounted(load);
             @click="copy"
             >复制为草稿</el-button
           >
-          <el-tag size="large">{{ data.status }}</el-tag>
+          <el-tag size="large" :type="statusTagType">{{
+            statusText[data.status] || data.status
+          }}</el-tag>
         </div>
       </div>
       <div class="detail-grid">
@@ -290,7 +312,7 @@ onMounted(load);
           ><template #header>申请信息</template>
           <el-descriptions :column="2" border>
             <el-descriptions-item label="类型">{{
-              data.applicationType
+              typeText[data.applicationType] || data.applicationType
             }}</el-descriptions-item>
             <el-descriptions-item label="金额">{{
               money(data.totalAmountMinor)

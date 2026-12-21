@@ -51,19 +51,19 @@ async function submit() {
 
       <div class="workflow-preview" aria-label="申请处理流程示意">
         <div class="workflow-row is-complete">
-          <span class="workflow-icon"><Icon :icon="fileTextIcon" /></span>
+          <span class="workflow-icon" aria-hidden="true"><Icon :icon="fileTextIcon" /></span>
           <div><strong>提交申请</strong><small>填写业务信息与附件</small></div>
           <span class="workflow-state"><Icon :icon="checkIcon" /> 已提交</span>
         </div>
         <div class="workflow-connector" aria-hidden="true"></div>
         <div class="workflow-row is-current">
-          <span class="workflow-icon"><Icon :icon="routeIcon" /></span>
+          <span class="workflow-icon" aria-hidden="true"><Icon :icon="routeIcon" /></span>
           <div><strong>按流程审批</strong><small>任务到达对应审批人</small></div>
           <span class="workflow-state">处理中</span>
         </div>
         <div class="workflow-connector" aria-hidden="true"></div>
         <div class="workflow-row">
-          <span class="workflow-icon"><Icon :icon="shieldIcon" /></span>
+          <span class="workflow-icon" aria-hidden="true"><Icon :icon="shieldIcon" /></span>
           <div><strong>留存记录</strong><small>结果、意见和操作可追溯</small></div>
           <span class="workflow-state">待完成</span>
         </div>
@@ -82,9 +82,10 @@ async function submit() {
             v-model="form.username"
             class="floating-input"
             type="text"
+            name="username"
             placeholder=" "
             autocomplete="username"
-            autofocus
+            spellcheck="false"
           />
           <label for="login-username">用户名</label>
           <span class="field-flow" aria-hidden="true"></span>
@@ -95,6 +96,7 @@ async function submit() {
             v-model="form.password"
             class="floating-input"
             :type="showPassword ? 'text' : 'password'"
+            name="password"
             placeholder=" "
             autocomplete="current-password"
           />
@@ -106,7 +108,7 @@ async function submit() {
             :aria-pressed="showPassword"
             @click="showPassword = !showPassword"
           >
-            <Icon :icon="showPassword ? eyeOffIcon : eyeIcon" />
+            <Icon :icon="showPassword ? eyeOffIcon : eyeIcon" aria-hidden="true" />
           </button>
           <span class="field-flow" aria-hidden="true"></span>
         </div>
@@ -117,7 +119,7 @@ async function submit() {
           class="login-submit"
         >
           登录
-          <Icon :icon="arrowRightIcon" />
+          <Icon :icon="arrowRightIcon" aria-hidden="true" />
         </el-button>
       </el-form>
       <p class="login-footer">

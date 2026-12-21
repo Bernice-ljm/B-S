@@ -14,13 +14,12 @@ import {
   ElTag,
 } from "element-plus";
 import { computed, onMounted, reactive, ref, watch } from "vue";
-import { useRoute, useRouter } from "vue-router";
+import { useRoute } from "vue-router";
 import { applicationsApi } from "@/api/applications";
 import { readableHttpError } from "@/api/http";
 import type { HandledTask, PendingTask } from "@/api/types";
 
 const route = useRoute();
-const router = useRouter();
 const mode = computed<"pending" | "completed">(() =>
   route.name === "completed-tasks" ? "completed" : "pending",
 );
@@ -115,15 +114,15 @@ onMounted(() => void load());
     <section class="task-workspace" aria-labelledby="task-list-heading">
       <div class="task-workspace-heading">
         <div class="task-tabs" aria-label="审批记录类型">
-          <el-button
-            :type="mode === 'pending' ? 'primary' : 'default'"
-            @click="router.push({ name: 'pending-tasks' })"
-            >我的待办</el-button
+          <router-link
+            :to="{ name: 'pending-tasks' }"
+            :class="{ active: mode === 'pending' }"
+            >待处理</router-link
           >
-          <el-button
-            :type="mode === 'completed' ? 'primary' : 'default'"
-            @click="router.push({ name: 'completed-tasks' })"
-            >我的已办</el-button
+          <router-link
+            :to="{ name: 'completed-tasks' }"
+            :class="{ active: mode === 'completed' }"
+            >已处理</router-link
           >
         </div>
         <div class="task-total">
@@ -219,14 +218,21 @@ onMounted(() => void load());
             : '当前没有符合条件的已办记录'
         "
       />
-      <el-table v-else :data="items">
-        <el-table-column
-          prop="applicationNo"
-          label="申请编号"
-          min-width="170"
-        />
-        <el-table-column prop="title" label="标题" min-width="180" />
-        <el-table-column prop="applicantName" label="申请人" min-width="110" />
+      <el-table v-else :data="items" class="task-table">
+        <el-table-column label="审批事项" min-width="280">
+          <template #default="s">
+            <div class="task-primary-cell">
+              <router-link
+                :to="{
+                  name: 'application-detail',
+                  params: { id: s.row.applicationId },
+                }"
+                >{{ s.row.title }}</router-link
+              >
+              <span>{{ s.row.applicationNo }} · {{ s.row.applicantName }}</span>
+            </div>
+          </template>
+        </el-table-column>
         <el-table-column label="类型" width="100"
           ><template #default="s">{{
             typeText[s.row.applicationType] || s.row.applicationType
@@ -331,11 +337,27 @@ onMounted(() => void load());
 }
 .task-tabs {
   display: flex;
-  gap: 6px;
+  align-items: center;
+  gap: 2px;
+  padding: 3px;
+  border-radius: 7px;
+  background: var(--app-panel-muted);
 }
-.task-tabs :deep(.el-button) {
-  min-width: 96px;
-  margin: 0;
+.task-tabs a {
+  min-width: 90px;
+  padding: 8px 14px;
+  border-radius: 5px;
+  color: var(--app-muted);
+  font-size: 13px;
+  font-weight: 700;
+  text-align: center;
+  text-decoration: none;
+}
+.task-tabs a:hover { color: var(--app-ink); }
+.task-tabs a.active {
+  background: #fff;
+  color: var(--app-primary-strong);
+  box-shadow: 0 1px 2px rgba(28, 48, 56, .1);
 }
 .task-total {
   display: flex;
@@ -373,6 +395,17 @@ onMounted(() => void load());
   font-size: 12px;
   color: var(--el-text-color-secondary);
 }
+.task-primary-cell { min-width: 0; display: grid; gap: 4px; }
+.task-primary-cell a {
+  overflow: hidden;
+  color: var(--app-ink);
+  font-weight: 700;
+  text-decoration: none;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.task-primary-cell a:hover { color: var(--app-primary); text-decoration: underline; text-underline-offset: 3px; }
+.task-primary-cell span { color: var(--app-muted); font-size: 12px; font-variant-numeric: tabular-nums; }
 @media (max-width: 640px) {
   .task-workspace {
     padding: 0;
@@ -384,7 +417,7 @@ onMounted(() => void load());
   .task-tabs {
     width: 100%;
   }
-  .task-tabs :deep(.el-button) {
+  .task-tabs a {
     flex: 1;
   }
   .task-filter-panel {

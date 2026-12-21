@@ -229,9 +229,10 @@ onMounted(() => void load());
       </div>
     </section>
     <div class="records-heading">
-      <h2>申请记录</h2>
+      <div><h2>申请记录</h2><p>查看进度、继续草稿或复制历史申请</p></div>
       <span>共 {{ total }} 条</span>
     </div>
+    <div class="record-tools">
     <div class="filters">
       <el-select
         v-model="filters.status"
@@ -288,7 +289,8 @@ onMounted(() => void load());
       <el-button type="primary" @click="search">查询</el-button
       ><el-button @click="reset">重置</el-button>
     </div>
-    <p class="filter-note">草稿不计入提交日期筛选。</p>
+    <p class="filter-note">草稿不计入提交日期筛选</p>
+    </div>
     <el-alert
       v-if="error"
       :title="error"
@@ -298,9 +300,18 @@ onMounted(() => void load());
     />
     <el-skeleton v-else-if="loading" :rows="5" animated />
     <el-empty v-else-if="!items.length" description="暂无符合条件的申请" />
-    <el-table v-else :data="items">
-      <el-table-column prop="applicationNo" label="申请编号" min-width="170" />
-      <el-table-column prop="title" label="标题" min-width="180" />
+    <el-table v-else :data="items" class="application-table">
+      <el-table-column label="申请" min-width="260">
+        <template #default="s">
+          <div class="application-primary-cell">
+            <router-link
+              :to="{ name: 'application-detail', params: { id: s.row.id } }"
+              >{{ s.row.title }}</router-link
+            >
+            <span>{{ s.row.applicationNo }}</span>
+          </div>
+        </template>
+      </el-table-column>
       <el-table-column label="类型" width="100"
         ><template #default="s">{{
           typeText[s.row.applicationType] || s.row.applicationType
@@ -328,7 +339,7 @@ onMounted(() => void load());
           money(s.row.totalAmountMinor)
         }}</template></el-table-column
       >
-      <el-table-column label="操作" min-width="250" fixed="right">
+      <el-table-column label="操作" min-width="230" fixed="right">
         <template #default="s">
           <router-link
             class="table-action-link"
@@ -391,7 +402,7 @@ onMounted(() => void load());
 <style scoped>
 .application-launcher {
   margin-bottom: 28px;
-  padding: 4px 0 22px;
+  padding: 4px 0 26px;
   border-bottom: 1px solid var(--app-line);
 }
 .launcher-heading {
@@ -413,7 +424,10 @@ onMounted(() => void load());
 .launcher-grid {
   display: grid;
   grid-template-columns: 1.08fr 1fr 1fr 0.92fr;
-  gap: 12px;
+  overflow: hidden;
+  border: 1px solid var(--app-line);
+  border-radius: 7px;
+  background: #fff;
 }
 .launcher-item {
   min-width: 0;
@@ -421,21 +435,19 @@ onMounted(() => void load());
   grid-template-columns: 44px minmax(0, 1fr);
   align-items: center;
   gap: 12px;
-  padding: 14px 15px;
-  border: 1px solid var(--app-line);
-  border-radius: 6px;
-  background: #fff;
+  padding: 15px 16px;
+  border: 0;
+  border-right: 1px solid var(--app-line);
+  border-radius: 0;
+  background: transparent;
   color: var(--app-ink);
   text-align: left;
   transition:
-    border-color 160ms cubic-bezier(0.2, 0.8, 0.2, 1),
-    transform 160ms cubic-bezier(0.2, 0.8, 0.2, 1),
     background-color 160ms cubic-bezier(0.2, 0.8, 0.2, 1);
 }
+.launcher-item:last-child { border-right: 0; }
 .launcher-item:hover {
-  border-color: #91aaa6;
-  background: #fbfdfc;
-  transform: translateY(-1px);
+  background: var(--app-panel-muted);
 }
 .launcher-icon {
   width: 44px;
@@ -483,9 +495,17 @@ onMounted(() => void load());
   justify-content: space-between;
   margin: 0 0 12px;
 }
+.records-heading > div { min-width: 0; }
+.records-heading p { margin: 4px 0 0; color: var(--app-muted); font-size: 12px; }
 .records-heading span {
   color: var(--app-muted);
   font-size: 12px;
+}
+.record-tools {
+  margin-bottom: 16px;
+  padding: 12px 0 10px;
+  border-top: 1px solid var(--app-line);
+  border-bottom: 1px solid var(--app-line);
 }
 .filters {
   display: flex;
@@ -494,10 +514,21 @@ onMounted(() => void load());
   margin-bottom: 8px;
 }
 .filter-note {
-  margin: 0 0 16px;
+  margin: 8px 0 0;
   color: #64748b;
   font-size: 13px;
 }
+.application-primary-cell { min-width: 0; display: grid; gap: 4px; }
+.application-primary-cell a {
+  overflow: hidden;
+  color: var(--app-ink);
+  font-weight: 700;
+  text-decoration: none;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.application-primary-cell a:hover { color: var(--app-primary); text-decoration: underline; text-underline-offset: 3px; }
+.application-primary-cell span { color: var(--app-muted); font-size: 12px; font-variant-numeric: tabular-nums; }
 .pager {
   margin-top: 18px;
   justify-content: flex-end;
@@ -506,14 +537,19 @@ onMounted(() => void load());
   .launcher-grid {
     grid-template-columns: 1fr 1fr;
   }
+  .launcher-item:nth-child(2) { border-right: 0; }
+  .launcher-item:nth-child(-n + 2) { border-bottom: 1px solid var(--app-line); }
 }
 @media (max-width: 580px) {
   .application-launcher {
-    padding: 18px 16px;
+    padding: 4px 0 22px;
   }
   .launcher-grid {
     grid-template-columns: 1fr;
   }
+  .launcher-item,
+  .launcher-item:nth-child(2) { border-right: 0; border-bottom: 1px solid var(--app-line); }
+  .launcher-item:last-child { border-bottom: 0; }
   .launcher-item small {
     white-space: normal;
   }

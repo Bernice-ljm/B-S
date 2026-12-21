@@ -20,7 +20,7 @@ import org.springframework.stereotype.Repository;
   havingValue = "true",
   matchIfMissing = true
 )
-final class AdminRecordRepository {
+public class AdminRecordRepository {
 
   static final String DEPARTMENT_SELECT =
     "SELECT d.id,d.department_code,d.name,d.parent_id,p.name,d.status,d.created_at,d.updated_at," +
@@ -30,7 +30,7 @@ final class AdminRecordRepository {
 
   private final JdbcTemplate jdbc;
 
-  AdminRecordRepository(JdbcTemplate jdbc) {
+  public AdminRecordRepository(JdbcTemplate jdbc) {
     this.jdbc = jdbc;
   }
 
