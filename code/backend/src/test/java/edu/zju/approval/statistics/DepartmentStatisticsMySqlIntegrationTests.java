@@ -1,6 +1,7 @@
 package edu.zju.approval.statistics;
 
-import edu.zju.approval.admin.AdminManagementService;
+import edu.zju.approval.admin.AdminUserCommandService;
+import edu.zju.approval.admin.IdentityReviewCommandService;
 import edu.zju.approval.auth.RegistrationRequest;
 import edu.zju.approval.user.UserIdentityService;
 import org.junit.jupiter.api.AfterEach;
@@ -28,7 +29,8 @@ class DepartmentStatisticsMySqlIntegrationTests {
     private static final String DEPARTMENT_CODE = "DS7B_CHILD";
 
     @Autowired DepartmentStatisticsService statistics;
-    @Autowired AdminManagementService admin;
+    @Autowired AdminUserCommandService userCommands;
+    @Autowired IdentityReviewCommandService reviewCommands;
     @Autowired UserIdentityService identities;
     @Autowired JdbcTemplate jdbc;
 
@@ -72,15 +74,15 @@ class DepartmentStatisticsMySqlIntegrationTests {
                 .isEqualTo(DepartmentStatisticsException.Reason.ACCESS_DENIED);
 
         String grantKey = UUID.randomUUID().toString();
-        admin.changeRole(1, userId, "DEPARTMENT_MANAGER", "deptstats-it-grant", grantKey, true);
-        admin.changeRole(1, userId, "DEPARTMENT_MANAGER", "deptstats-it-grant", grantKey, true);
+        userCommands.changeRole(1, userId, "DEPARTMENT_MANAGER", "deptstats-it-grant", grantKey, true);
+        userCommands.changeRole(1, userId, "DEPARTMENT_MANAGER", "deptstats-it-grant", grantKey, true);
         assertThat(statistics.statistics(userId, null, null).scope().departmentId()).isEqualTo(1);
         assertThat(authorizationVersion(userId)).isEqualTo(initialVersion + 1);
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM admin_audit_logs "
                 + "WHERE target_id=? AND action='ROLE_GRANTED' AND reason='deptstats-it-grant'",
                 Integer.class, userId)).isEqualTo(1);
 
-        admin.changeRole(1, userId, "DEPARTMENT_MANAGER", "deptstats-it-revoke",
+        userCommands.changeRole(1, userId, "DEPARTMENT_MANAGER", "deptstats-it-revoke",
                 UUID.randomUUID().toString(), false);
         assertThat(authorizationVersion(userId)).isEqualTo(initialVersion + 2);
         assertThatThrownBy(() -> statistics.statistics(userId, null, null))
@@ -92,7 +94,7 @@ class DepartmentStatisticsMySqlIntegrationTests {
     @Test
     void aggregatesSubmittedApplicationSnapshotDepartmentWithExactMinorUnitsAndBoundaries() {
         long manager = activeEmployee("aggregate");
-        admin.changeRole(1, manager, "DEPARTMENT_MANAGER", "deptstats-it-aggregate",
+        userCommands.changeRole(1, manager, "DEPARTMENT_MANAGER", "deptstats-it-aggregate",
                 UUID.randomUUID().toString(), true);
 
         long childDepartment = insertChildDepartment();
@@ -147,7 +149,7 @@ class DepartmentStatisticsMySqlIntegrationTests {
                 username + "@example.test", "Password-123", 1L));
         long requestId = jdbc.queryForObject("SELECT id FROM membership_requests WHERE user_id=? AND status='PENDING'",
                 Long.class, userId);
-        admin.approve(1, requestId, "deptstats-it-approve", UUID.randomUUID().toString());
+        reviewCommands.approve(1, requestId, "deptstats-it-approve", UUID.randomUUID().toString());
         return userId;
     }
 
@@ -181,3 +183,4 @@ class DepartmentStatisticsMySqlIntegrationTests {
         return value;
     }
 }
+

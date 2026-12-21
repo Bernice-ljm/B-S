@@ -101,7 +101,7 @@ async function save() {
           </div>
         </dl>
       </div>
-      <el-form label-position="top" class="edit-form" @submit.prevent="save"
+      <el-form label-position="top" class="edit-form floating-form" @submit.prevent="save"
         ><h2>编辑资料</h2>
         <el-form-item label="姓名"
           ><el-input v-model="form.fullName" /></el-form-item

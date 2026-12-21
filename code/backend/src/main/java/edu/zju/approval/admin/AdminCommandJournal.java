@@ -7,8 +7,16 @@ import static edu.zju.approval.admin.AdminManagementException.Reason.PERSISTENCE
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import java.util.Map;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.stereotype.Component;
 
+@Component
+@ConditionalOnProperty(
+  name = "app.persistence.enabled",
+  havingValue = "true",
+  matchIfMissing = true
+)
 final class AdminCommandJournal {
 
   private final JdbcTemplate jdbc;

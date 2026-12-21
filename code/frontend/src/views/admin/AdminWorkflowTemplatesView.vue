@@ -369,7 +369,7 @@ onMounted(() => {
                 :value="version.id"
             /></el-select>
           </div>
-          <el-form label-position="top" class="template-form">
+          <el-form label-position="top" class="template-form floating-form">
             <el-form-item label="模板名称"
               ><el-input
                 v-model="form.name"

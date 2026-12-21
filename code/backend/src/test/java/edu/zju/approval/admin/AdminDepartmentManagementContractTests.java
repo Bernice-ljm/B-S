@@ -11,23 +11,23 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 class AdminDepartmentManagementContractTests {
     @Test
     void normalizesAndValidatesDepartmentCodes() {
-        assertThat(AdminManagementService.departmentCode(" rnd_platform ")).isEqualTo("RND_PLATFORM");
-        assertThatThrownBy(() -> AdminManagementService.departmentCode("A"))
+        assertThat(AdminCommandSupport.departmentCode(" rnd_platform ")).isEqualTo("RND_PLATFORM");
+        assertThatThrownBy(() -> AdminCommandSupport.departmentCode("A"))
                 .isInstanceOf(AdminManagementException.class);
-        assertThatThrownBy(() -> AdminManagementService.departmentCode("研发部"))
+        assertThatThrownBy(() -> AdminCommandSupport.departmentCode("研发部"))
                 .isInstanceOf(AdminManagementException.class);
     }
 
     @Test
     void trimsAndValidatesDepartmentNames() {
-        assertThat(AdminManagementService.departmentName(" 研发平台部 ")).isEqualTo("研发平台部");
-        assertThatThrownBy(() -> AdminManagementService.departmentName("   "))
+        assertThat(AdminCommandSupport.departmentName(" 研发平台部 ")).isEqualTo("研发平台部");
+        assertThatThrownBy(() -> AdminCommandSupport.departmentName("   "))
                 .isInstanceOf(AdminManagementException.class);
     }
 
     @Test
     void departmentListUsesCorrelatedCountsInsteadOfOneToManyJoins() {
-        assertThat(AdminManagementService.DEPARTMENT_SELECT)
+        assertThat(AdminCommandSupport.DEPARTMENT_SELECT)
                 .contains("SELECT COUNT(*) FROM users u WHERE u.department_id=d.id")
                 .contains("SELECT COUNT(*) FROM departments c WHERE c.parent_id=d.id")
                 .doesNotContain("JOIN users")
@@ -56,3 +56,4 @@ class AdminDepartmentManagementContractTests {
         assertThat(method.getAnnotation(GetMapping.class).value()).containsExactly("/departments");
     }
 }
+

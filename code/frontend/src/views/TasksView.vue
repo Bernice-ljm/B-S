@@ -137,8 +137,9 @@ onMounted(() => void load());
         <div class="filters">
           <el-select
             v-model="filters.applicationType"
+            aria-label="按申请类型筛选"
             clearable
-            placeholder="全部类型"
+            placeholder="全部类型…"
             style="width: 140px"
             @change="search"
           >
@@ -152,16 +153,18 @@ onMounted(() => void load());
           <el-input
             v-if="mode === 'pending'"
             v-model="filters.applicant"
+            aria-label="按申请人搜索"
             clearable
-            placeholder="申请人姓名或用户名"
+            placeholder="申请人姓名或用户名…"
             style="width: 200px"
             @keyup.enter="search"
           />
           <el-select
             v-else
             v-model="filters.result"
+            aria-label="按处理结果筛选"
             clearable
-            placeholder="全部结果"
+            placeholder="全部结果…"
             style="width: 130px"
             @change="search"
           >
@@ -172,13 +175,15 @@ onMounted(() => void load());
           </el-select>
           <el-input
             v-model="filters.keyword"
+            aria-label="按申请编号或标题搜索"
             clearable
-            placeholder="申请编号或标题"
+            placeholder="申请编号或标题…"
             style="width: 210px"
             @keyup.enter="search"
           />
           <el-date-picker
             v-model="filters.from"
+            aria-label="筛选开始日期"
             type="date"
             value-format="YYYY-MM-DD"
             :placeholder="
@@ -187,6 +192,7 @@ onMounted(() => void load());
           />
           <el-date-picker
             v-model="filters.to"
+            aria-label="筛选结束日期"
             type="date"
             value-format="YYYY-MM-DD"
             :placeholder="
@@ -312,11 +318,7 @@ onMounted(() => void load());
 <style scoped>
 .task-workspace {
   min-width: 0;
-  padding: 24px 26px 22px;
-  border: 1px solid var(--app-line);
-  border-radius: 9px;
-  background: #fff;
-  box-shadow: 0 8px 26px rgba(44, 71, 69, 0.05);
+  padding: 0;
 }
 .task-workspace-heading {
   display: flex;
@@ -349,9 +351,9 @@ onMounted(() => void load());
 }
 .task-filter-panel {
   margin: 0 0 18px;
-  padding: 14px;
-  border-radius: 7px;
-  background: #f3f7f5;
+  padding: 14px 0;
+  border-top: 1px solid var(--app-line);
+  border-bottom: 1px solid var(--app-line);
 }
 .filters {
   display: flex;
@@ -373,7 +375,7 @@ onMounted(() => void load());
 }
 @media (max-width: 640px) {
   .task-workspace {
-    padding: 18px 14px;
+    padding: 0;
   }
   .task-workspace-heading {
     align-items: flex-start;
@@ -386,7 +388,7 @@ onMounted(() => void load());
     flex: 1;
   }
   .task-filter-panel {
-    padding: 12px 10px;
+    padding: 12px 0;
   }
 }
 </style>

@@ -6,7 +6,7 @@
 
 - 前端：Vue 3、TypeScript、Vite、Element Plus、Vue Router
 - 后端：Java 21、Spring Boot 3.5.16、Spring Security、MyBatis
-- 数据库：MySQL 8.4、Flyway V1–V8、V10–V11（V9 延期且不执行）
+- 数据库：MySQL 8.4、Flyway V1–V8、V10–V12（V9 延期且不执行）
 - 安全：Session、HttpOnly / SameSite=Lax Cookie、CSRF、BCrypt、服务端资源授权、`authorization_version`
 - 部署：Docker Compose、Nginx、独立 Flyway migrator、数据库和附件命名 Volume
 
@@ -21,18 +21,20 @@
 - 站内通知、未读计数和页面内进度轮询；分组侧栏（移动端为遮罩导航）分别显示审批待办、未读通知和管理员身份审核的红色数字徽标
 - 个人、管理员和部门负责人统计
 - 流程模板创建、版本、发布、停启用和线性流程可视化
+- 顺序节点内的单人审批、ALL 会签与 ANY_ONE 或签；有效期审批委托和超时催办
+- 受控票据 OCR：识别结果必须由用户核对、确认或拒绝，不作为票据真伪证明
 - 重复票据号码候选预警
 
-流程模型按顺序节点运行，不宣称支持任意 DAG、并行网关、完整会签/或签、转办或长期委托。
+流程模型按顺序节点运行，不宣称支持任意 DAG、并行网关、通用转办或无期限委托。会签和或签仅作用于单个顺序节点内的多名审批人。
 
 ## 版本与证据基线
 
-- 当前本地 `master` HEAD：`3d9ae8debe4ed582bef5ef28dc57a6fb198ba085`；当前分层身份审核与 V11 仍属于未提交工作树内容，不能描述为该 HEAD 已归档能力。
-- 当前工作区还有尚未 Git 归档的 Docker 构建边界、acceptance fixture 和流程可视化修改。
+- 当前本地 `master` HEAD：`260d4d0dbf192eb0dce5bd6dd67e06033c6028ea`；该提交已包含分层身份审核、Bonus 工作流能力及前后端结构调整。
+- 当前工作区仍有未提交的前端视觉调整和本地交付文档；引用 GitHub 版本时应以实际 `origin/master` 为准。
 - 最近真实验收以当前工作树为输入：原始 backend Docker context 无缓存构建通过，完整 Playwright 为 8 specs、24/24 passed、0 failed、0 skipped、0 flaky/retry。
-- 在上述真实验收后补充的注册校验、附件业务上限、采购双证据、报销双来源和系统配置中心已完成后端 350 项 Maven 测试（0 failure、0 error）及前端 typecheck/production build；尚未针对这五项重跑独立真实 MySQL/HTTP/Chrome 专项。
-- 当前正式 Migration 集合为 V1–V8、V10、V11。V9 继续延期，构建门禁要求其不得进入 Docker context、JAR 或 Flyway history，也不得执行。
-- 分层身份审核补充验收：后端 Maven 365 项（0 failure、0 error、112 skipped），前端 production build 通过，Mock UI 2/2、真实 Chrome 1/1 通过；真实环境 Flyway history 为 `1..8,10,11`，V9 为 0。
+- 当前完整后端 Maven 基线为 366 项（0 failure、0 error、112 skipped），前端 typecheck 与 production build 通过。跳过项主要依赖外部 MySQL 环境，不应写成已执行通过。
+- 当前正式 Migration 源码集合为 V1–V8、V10–V12。V9 继续延期，构建门禁要求其不得进入 Docker context、JAR 或 Flyway history，也不得执行。
+- 已有真实环境记录证明 `1..8,10,11` 可迁移且 V9 为 0；V12 及其组织注册范围能力仍需在独立空库中补充真实迁移和业务专项。
 
 详细证据见：
 
@@ -72,7 +74,7 @@ docker compose -f docker-compose.yml up --build -d
 docker compose -f docker-compose.yml ps -a
 ```
 
-基础 Compose 使用 `mysql:8.4.13`，由一次性 `migrator` 以独立迁移账号执行 V1–V8、V10–V11，并通过门禁持续排除 V9；业务后端关闭自身 Flyway，使用权限较低的应用账号。MySQL 数据保存在 `mysql-data`，附件保存在 `attachment-volume`。只有前端发布到 `127.0.0.1:${APP_PORT:-8080}`，MySQL 和后端不发布宿主机端口。
+基础 Compose 使用 `mysql:8.4.13`，由一次性 `migrator` 以独立迁移账号执行 V1–V8、V10–V12，并通过门禁持续排除 V9；业务后端关闭自身 Flyway，使用权限较低的应用账号。MySQL 数据保存在 `mysql-data`，附件保存在 `attachment-volume`。只有前端发布到 `127.0.0.1:${APP_PORT:-8080}`，MySQL 和后端不发布宿主机端口。
 
 基础配置默认 `SPRING_PROFILES_ACTIVE=prod`、`SESSION_COOKIE_SECURE=true`。这要求在可信 HTTPS 终止之后使用认证功能；直接访问本地 HTTP 不能作为 Secure Cookie 验收。隔离 HTTP 演示方式、停止方式和限制见 [`docs/final-delivery/user-manual.md`](docs/final-delivery/user-manual.md)。
 
@@ -110,4 +112,4 @@ Vite 会将 `/api` 和 `/actuator` 代理到后端。前端生产构建命令为
 - 独立 Android/iOS App 和微信小程序未实现，移动端 Bonus 已延期；响应式 Web 不等同于独立移动端。
 - 系统配置中心已按有限全局参数、管理员授权、变更原因、幂等及前后值审计实现；其真实 MySQL/HTTP/Chrome、重启持久化和页面专项仍待补验。
 - 流程可视化的保存冲突、下移边界及部分规则摘要由 Chrome + Mock API 测试覆盖；真实后端专项覆盖核心重排、发布、版本和快照。
-- 当前工作树验证结果尚未全部进入 GitHub `master`。
+- V12、最新文档和当前前端视觉调整尚未形成新的完整真实环境验收记录。

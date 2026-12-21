@@ -235,8 +235,9 @@ onMounted(() => void load());
     <div class="filters">
       <el-select
         v-model="filters.status"
+        aria-label="按申请状态筛选"
         clearable
-        placeholder="全部状态"
+        placeholder="全部状态…"
         style="width: 140px"
         @change="search"
       >
@@ -249,8 +250,9 @@ onMounted(() => void load());
       </el-select>
       <el-select
         v-model="filters.applicationType"
+        aria-label="按申请类型筛选"
         clearable
-        placeholder="全部类型"
+        placeholder="全部类型…"
         style="width: 140px"
         @change="search"
       >
@@ -263,19 +265,22 @@ onMounted(() => void load());
       </el-select>
       <el-input
         v-model="filters.keyword"
+        aria-label="按申请编号或标题搜索"
         clearable
-        placeholder="申请编号或标题"
+        placeholder="申请编号或标题…"
         style="width: 210px"
         @keyup.enter="search"
       />
       <el-date-picker
         v-model="filters.submittedFrom"
+        aria-label="提交开始日期"
         type="date"
         value-format="YYYY-MM-DD"
         placeholder="提交开始日期"
       />
       <el-date-picker
         v-model="filters.submittedTo"
+        aria-label="提交结束日期"
         type="date"
         value-format="YYYY-MM-DD"
         placeholder="提交结束日期"
@@ -386,11 +391,8 @@ onMounted(() => void load());
 <style scoped>
 .application-launcher {
   margin-bottom: 28px;
-  padding: 22px 24px;
-  border: 1px solid var(--app-line);
-  border-radius: 9px;
-  background: rgba(255, 255, 255, 0.78);
-  box-shadow: 0 7px 24px rgba(44, 71, 69, 0.05);
+  padding: 4px 0 22px;
+  border-bottom: 1px solid var(--app-line);
 }
 .launcher-heading {
   display: flex;
@@ -419,28 +421,28 @@ onMounted(() => void load());
   grid-template-columns: 44px minmax(0, 1fr);
   align-items: center;
   gap: 12px;
-  padding: 15px;
+  padding: 14px 15px;
   border: 1px solid var(--app-line);
-  border-radius: 7px;
+  border-radius: 6px;
   background: #fff;
   color: var(--app-ink);
   text-align: left;
   transition:
     border-color 160ms cubic-bezier(0.2, 0.8, 0.2, 1),
-    box-shadow 160ms cubic-bezier(0.2, 0.8, 0.2, 1),
+    transform 160ms cubic-bezier(0.2, 0.8, 0.2, 1),
     background-color 160ms cubic-bezier(0.2, 0.8, 0.2, 1);
 }
 .launcher-item:hover {
   border-color: #91aaa6;
   background: #fbfdfc;
-  box-shadow: 0 6px 18px rgba(44, 71, 69, 0.08);
+  transform: translateY(-1px);
 }
 .launcher-icon {
   width: 44px;
   height: 44px;
   display: grid;
   place-items: center;
-  border-radius: 10px;
+  border-radius: 6px;
   background: #e5f1ef;
   color: var(--app-primary);
 }

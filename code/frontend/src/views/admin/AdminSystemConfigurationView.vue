@@ -98,7 +98,7 @@ onMounted(load);
     />
     <el-form
       label-position="top"
-      class="configuration-form"
+      class="configuration-form floating-form"
       @submit.prevent="save"
     >
       <el-form-item label="组织名称"

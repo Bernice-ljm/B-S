@@ -3,8 +3,16 @@ package edu.zju.approval.admin;
 import static edu.zju.approval.admin.AdminManagementException.Reason.IDENTITY_REVIEW_ACCESS_DENIED;
 
 import java.util.List;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.stereotype.Component;
 
+@Component
+@ConditionalOnProperty(
+  name = "app.persistence.enabled",
+  havingValue = "true",
+  matchIfMissing = true
+)
 final class IdentityReviewPolicy {
 
   private final JdbcTemplate jdbc;

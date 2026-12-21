@@ -132,7 +132,7 @@ async function submit() {
         <h1>申请企业账号</h1>
       </div>
       <el-form
-        class="login-form registration-form"
+        class="login-form registration-form floating-form"
         label-position="top"
         @submit.prevent="submit"
       >

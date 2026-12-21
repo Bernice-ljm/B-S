@@ -493,7 +493,7 @@ function rememberAttachment(file: AttachmentView) {
           </div>
           <span>{{ editing ? "编辑草稿" : "新申请" }}</span>
         </div>
-        <el-form label-position="top" class="form-grid">
+        <el-form label-position="top" class="form-grid floating-form">
           <el-form-item label="申请标题" class="span-2"
             ><el-input v-model="form.title" maxlength="200" show-word-limit
           /></el-form-item>

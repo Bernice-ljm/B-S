@@ -119,7 +119,7 @@ function delegateName(id: number) {
     </div>
     <el-card class="delegation-card">
       <div class="card-intro"><h2>创建委托</h2></div>
-      <el-form label-position="top" @submit.prevent="create">
+      <el-form label-position="top" class="floating-form" @submit.prevent="create">
         <div class="grid">
           <el-form-item label="代理审批人"
             ><el-select

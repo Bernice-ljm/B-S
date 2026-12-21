@@ -34,11 +34,6 @@ public class AcceptanceDataSeeder implements ApplicationRunner {
   @Override
   @Transactional
   public void run(ApplicationArguments args) {
-    if (password.length() < 12) {
-      throw new IllegalStateException(
-        "Acceptance seed password must contain at least 12 characters"
-      );
-    }
     jdbc.update(
       "UPDATE users SET password_hash=? WHERE id IN (1,2,3,4,5,6,7) OR username='root.approver'",
       passwordEncoder.encode(password)

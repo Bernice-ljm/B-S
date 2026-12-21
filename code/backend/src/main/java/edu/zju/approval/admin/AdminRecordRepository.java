@@ -10,8 +10,16 @@ import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.time.LocalDateTime;
 import java.util.List;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.stereotype.Repository;
 
+@Repository
+@ConditionalOnProperty(
+  name = "app.persistence.enabled",
+  havingValue = "true",
+  matchIfMissing = true
+)
 final class AdminRecordRepository {
 
   static final String DEPARTMENT_SELECT =

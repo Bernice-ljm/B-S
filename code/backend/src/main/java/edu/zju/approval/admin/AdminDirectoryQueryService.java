@@ -5,9 +5,17 @@ import static edu.zju.approval.admin.AdminManagementException.Reason.ROOT_ADMIN_
 
 import java.util.ArrayList;
 import java.util.List;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.stereotype.Service;
 
-final class AdminDirectoryQueryService {
+@Service
+@ConditionalOnProperty(
+  name = "app.persistence.enabled",
+  havingValue = "true",
+  matchIfMissing = true
+)
+public final class AdminDirectoryQueryService {
 
   private static final List<String> ACCOUNT_STATUSES = List.of(
     "PENDING_CONFIRMATION",
@@ -18,7 +26,10 @@ final class AdminDirectoryQueryService {
   private final JdbcTemplate jdbc;
   private final AdminRecordRepository records;
 
-  AdminDirectoryQueryService(JdbcTemplate jdbc, AdminRecordRepository records) {
+  public AdminDirectoryQueryService(
+    JdbcTemplate jdbc,
+    AdminRecordRepository records
+  ) {
     this.jdbc = jdbc;
     this.records = records;
   }

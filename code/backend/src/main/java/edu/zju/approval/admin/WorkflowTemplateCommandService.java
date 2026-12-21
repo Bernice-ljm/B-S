@@ -30,7 +30,7 @@ import org.springframework.transaction.annotation.Transactional;
   havingValue = "true",
   matchIfMissing = true
 )
-public class WorkflowTemplateAdminService {
+public class WorkflowTemplateCommandService {
 
   private final JdbcTemplate jdbc;
   private final ObjectMapper json;
@@ -39,8 +39,10 @@ public class WorkflowTemplateAdminService {
   private final WorkflowTemplateCommandJournal commandJournal;
   private final WorkflowTemplateAuthorization authorization;
   private final WorkflowTemplateDefinitionRepository definitions;
+  private final WorkflowTemplateViewReader views;
+  private final WorkflowTemplateDefinitionService definitionService;
 
-  public WorkflowTemplateAdminService(JdbcTemplate jdbc, ObjectMapper json) {
+  public WorkflowTemplateCommandService(JdbcTemplate jdbc, ObjectMapper json) {
     this.jdbc = jdbc;
     this.json = json;
     this.validator = new WorkflowTemplateDefinitionValidator(json);
@@ -48,75 +50,12 @@ public class WorkflowTemplateAdminService {
     this.commandJournal = new WorkflowTemplateCommandJournal(jdbc, json);
     this.authorization = new WorkflowTemplateAuthorization(jdbc);
     this.definitions = new WorkflowTemplateDefinitionRepository(jdbc);
-  }
-
-  @Transactional(readOnly = true)
-  public AdminModels.PageView<TemplateView> list(
-    long actorId,
-    String status,
-    String keyword,
-    int page,
-    int size
-  ) {
-    authorization.verifyAdmin(actorId);
-    if (
-      page < 0 ||
-      size < 1 ||
-      size > 100 ||
-      (status != null &&
-        !List.of("DRAFT", "PUBLISHED", "DISABLED").contains(status))
-    ) throw fail(INVALID_QUERY, "Template query is invalid");
-    String where = " WHERE 1=1";
-    var args = new ArrayList<Object>();
-    if (status != null) {
-      where += " AND t.status=?";
-      args.add(status);
-    }
-    if (keyword != null && !keyword.isBlank()) {
-      where += " AND (t.template_key LIKE ? OR t.name LIKE ?)";
-      args.add("%" + keyword.trim() + "%");
-      args.add("%" + keyword.trim() + "%");
-    }
-    long total = jdbc.queryForObject(
-      "SELECT COUNT(*) FROM workflow_templates t" + where,
-      Long.class,
-      args.toArray()
-    );
-    args.add(size);
-    args.add((long) page * size);
-    var ids = jdbc.queryForList(
-      "SELECT t.id FROM workflow_templates t" +
-        where +
-        " ORDER BY t.updated_at DESC,t.id DESC LIMIT ? OFFSET ?",
-      Long.class,
-      args.toArray()
-    );
-    return new AdminModels.PageView<>(
-      ids.stream().map(this::view).toList(),
-      page,
-      size,
-      total
-    );
-  }
-
-  @Transactional(readOnly = true)
-  public TemplateView get(long actorId, long templateId) {
-    authorization.verifyAdmin(actorId);
-    return view(templateId);
-  }
-
-  @Transactional(readOnly = true)
-  public List<AdminModels.DepartmentView> departments(long actorId) {
-    authorization.verifyAdmin(actorId);
-    return jdbc.query(
-      "SELECT id,department_code,name,status FROM departments ORDER BY name,id",
-      (rs, n) ->
-        new AdminModels.DepartmentView(
-          rs.getLong(1),
-          rs.getString(2),
-          rs.getString(3),
-          rs.getString(4)
-        )
+    this.views = new WorkflowTemplateViewReader(jdbc, json, definitions);
+    this.definitionService = new WorkflowTemplateDefinitionService(
+      jdbc,
+      json,
+      validator,
+      definitions
     );
   }
 
@@ -127,7 +66,7 @@ public class WorkflowTemplateAdminService {
   ) {
     authorization.lockAdmin(actorId);
     validateIdentity(request);
-    validateDepartmentInputs(request);
+    definitionService.validateDepartmentInputs(request);
     var idem = claim(
       actorId,
       "TPL_CREATE",
@@ -151,7 +90,7 @@ public class WorkflowTemplateAdminService {
       validator.scope(request.departmentScope()).name(),
       actorId
     );
-    replaceDefinition(versionId, request);
+    definitionService.replace(versionId, request);
     jdbc.update(
       "UPDATE idempotency_records SET resource_id=? WHERE id=?",
       templateId,
@@ -166,7 +105,7 @@ public class WorkflowTemplateAdminService {
       request.idempotencyKey(),
       idem.id
     );
-    var result = view(templateId);
+    var result = views.find(templateId);
     complete(idem.id, result);
     return result;
   }
@@ -180,7 +119,7 @@ public class WorkflowTemplateAdminService {
   ) {
     authorization.lockAdmin(actorId);
     validateIdentity(request);
-    validateDepartmentInputs(request);
+    definitionService.validateDepartmentInputs(request);
     lockTemplate(templateId);
     var version = lockVersion(templateId, versionId);
     if (!"DRAFT".equals(version.status)) throw fail(
@@ -232,7 +171,7 @@ public class WorkflowTemplateAdminService {
       validator.scope(request.departmentScope()).name(),
       versionId
     );
-    replaceDefinition(versionId, request);
+    definitionService.replace(versionId, request);
     audit(
       actorId,
       "WORKFLOW_TEMPLATE_DRAFT_SAVED",
@@ -242,7 +181,7 @@ public class WorkflowTemplateAdminService {
       request.idempotencyKey(),
       idem.id
     );
-    var result = view(templateId);
+    var result = views.find(templateId);
     complete(idem.id, result);
     return result;
   }
@@ -324,7 +263,7 @@ public class WorkflowTemplateAdminService {
       key,
       idem.id
     );
-    var result = view(templateId);
+    var result = views.find(templateId);
     complete(idem.id, result);
     return result;
   }
@@ -356,13 +295,7 @@ public class WorkflowTemplateAdminService {
       "publish-validation",
       "publish-validation"
     );
-    validator.validatePublish(request);
-    validateDepartmentRows(versionId, request);
-    validateApprovers(
-      request.nodes(),
-      request.departmentScope(),
-      request.departmentIds()
-    );
+    definitionService.validateForPublish(versionId, request);
     jdbc.update(
       "UPDATE workflow_template_versions SET status='PUBLISHED',published_at=CURRENT_TIMESTAMP(3) WHERE id=? AND status='DRAFT'",
       versionId
@@ -380,7 +313,7 @@ public class WorkflowTemplateAdminService {
       key,
       idem.id
     );
-    var result = view(templateId);
+    var result = views.find(templateId);
     complete(idem.id, result);
     return result;
   }
@@ -434,7 +367,7 @@ public class WorkflowTemplateAdminService {
       key,
       idem.id
     );
-    var result = view(templateId);
+    var result = views.find(templateId);
     complete(idem.id, result);
     return result;
   }
@@ -614,61 +547,10 @@ public class WorkflowTemplateAdminService {
     );
   }
 
-  private TemplateView view(long id) {
-    var t = templateRow(id);
-    var versions = jdbc.query(
-      "SELECT id,version_no,status,department_scope,published_at,created_at FROM workflow_template_versions WHERE template_id=? ORDER BY version_no DESC",
-      (rs, n) ->
-        new VersionRow(
-          rs.getLong("id"),
-          rs.getInt("version_no"),
-          rs.getString("status"),
-          rs.getString("department_scope"),
-          rs.getTimestamp("published_at") == null
-            ? null
-            : rs.getTimestamp("published_at").toLocalDateTime(),
-          rs.getTimestamp("created_at").toLocalDateTime()
-        ),
-      id
-    );
-    return new TemplateView(
-      t.id,
-      t.key,
-      t.name,
-      t.description,
-      t.status,
-      t.createdBy,
-      t.createdAt,
-      t.updatedAt,
-      versions
-        .stream()
-        .map(v -> versionView(v, definition(v.id)))
-        .toList()
-    );
-  }
-
   private WorkflowTemplateDefinitionRepository.Definition definition(
     long versionId
   ) {
     return definitions.find(versionId);
-  }
-
-  private VersionView versionView(
-    VersionRow row,
-    WorkflowTemplateDefinitionRepository.Definition definition
-  ) {
-    return new VersionView(
-      row.id,
-      row.versionNo,
-      row.status,
-      row.scope,
-      row.publishedAt,
-      row.createdAt,
-      definition.departments(),
-      definition.fields(),
-      definition.nodes(),
-      fingerprint(definition)
-    );
   }
 
   private String fingerprint(
@@ -945,3 +827,5 @@ public class WorkflowTemplateAdminService {
     boolean replay
   ) {}
 }
+
+

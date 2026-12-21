@@ -25,7 +25,9 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 })
 @EnabledIfEnvironmentVariable(named="STAGE2A_TEST_DB_URL",matches=".+")
 class AdminManagementMySqlIntegrationTests {
-    @Autowired AdminManagementService admin; @Autowired AdminBootstrapService bootstrap; @Autowired UserIdentityService identities;
+    @Autowired IdentityReviewCommandService reviewCommands; @Autowired AdminUserCommandService userCommands;
+    @Autowired IdentityReviewQueryService reviewQueries; @Autowired AdminDirectoryQueryService directoryQueries;
+    @Autowired AdminBootstrapService bootstrap; @Autowired UserIdentityService identities;
     @Autowired DepartmentReapplicationService reapplications; @Autowired JdbcTemplate jdbc;
     @DynamicPropertySource static void properties(DynamicPropertyRegistry r){r.add("spring.datasource.url",()->required("STAGE2A_TEST_DB_URL"));r.add("spring.datasource.username",()->required("STAGE2A_TEST_DB_USERNAME"));r.add("spring.datasource.password",()->required("STAGE2A_TEST_DB_PASSWORD"));r.add("spring.flyway.enabled",()->true);r.add("app.persistence.enabled",()->true);r.add("mybatis.mapper-locations",()->"classpath*:mapper/*/*.xml");}
 
@@ -39,7 +41,7 @@ class AdminManagementMySqlIntegrationTests {
     }
 
     @Test void approvalAtomicallyActivatesAssignsDepartmentRoleVersionAndFourAudits(){
-        long user=register("approve");long request=request(user);var result=admin.approve(1,request,"admin-it-approve",UUID.randomUUID().toString());
+        long user=register("approve");long request=request(user);var result=reviewCommands.approve(1,request,"admin-it-approve",UUID.randomUUID().toString());
         assertThat(result.status()).isEqualTo("APPROVED");assertThat(result.user().status()).isEqualTo("ACTIVE");assertThat(result.user().formalDepartment().id()).isEqualTo(1);assertThat(result.user().roleKeys()).containsExactly("EMPLOYEE");
         assertThat(jdbc.queryForObject("SELECT authorization_version FROM users WHERE id=?",Long.class,user)).isEqualTo(1);
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM admin_audit_logs WHERE reason='admin-it-approve'",Integer.class)).isEqualTo(4);
@@ -50,16 +52,16 @@ class AdminManagementMySqlIntegrationTests {
         long user=identities.register(new RegistrationRequest("admin.it.finance","Admin IT",
                 "admin.it.finance@example.test","Password-123",1L,"FINANCE_APPROVER"));
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM user_roles WHERE user_id=?",Integer.class,user)).isZero();
-        var pending=admin.review(1,request(user));
+        var pending=reviewQueries.get(1,request(user));
         assertThat(pending.requestedRole().roleKey()).isEqualTo("FINANCE_APPROVER");
-        var approved=admin.approve(1,request(user),"admin-it-finance-approve",UUID.randomUUID().toString());
+        var approved=reviewCommands.approve(1,request(user),"admin-it-finance-approve",UUID.randomUUID().toString());
         assertThat(approved.user().roleKeys()).containsExactly("EMPLOYEE","FINANCE_APPROVER");
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM admin_audit_logs WHERE reason='admin-it-finance-approve'",Integer.class)).isEqualTo(5);
     }
 
     @Test void rejectionAllowsOneReapplicationAndProducesUserActorAudit(){
-        long user=register("reapply");admin.reject(1,request(user),"admin-it-reject",UUID.randomUUID().toString());
-        var detail=admin.user(user);assertThat(detail.recentIdentityRequest()).isNotNull();assertThat(detail.recentIdentityRequest().status()).isEqualTo("REJECTED");assertThat(detail.recentIdentityRequest().reviewReason()).isEqualTo("admin-it-reject");
+        long user=register("reapply");reviewCommands.reject(1,request(user),"admin-it-reject",UUID.randomUUID().toString());
+        var detail=directoryQueries.user(user);assertThat(detail.recentIdentityRequest()).isNotNull();assertThat(detail.recentIdentityRequest().status()).isEqualTo("REJECTED");assertThat(detail.recentIdentityRequest().reviewReason()).isEqualTo("admin-it-reject");
         var next=reapplications.reapply(user,2);
         assertThat(next.status()).isEqualTo("PENDING");assertThat(next.requestedDepartmentId()).isEqualTo(2);
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM admin_audit_logs WHERE action='DEPARTMENT_REAPPLIED' AND actor_id=? AND idempotency_record_id IS NULL",Integer.class,user)).isEqualTo(1);
@@ -67,19 +69,19 @@ class AdminManagementMySqlIntegrationTests {
     }
 
     @Test void roleChangesIncrementVersionAndIdempotentReplayDoesNotDuplicateAudit(){
-        long user=register("roles");admin.approve(1,request(user),"admin-it-role-approve",UUID.randomUUID().toString());String key=UUID.randomUUID().toString();
-        var first=admin.changeRole(1,user,"FINANCE_APPROVER","admin-it-role",key,true);
-        admin.changeRole(1,user,"ENTERPRISE_APPROVER","admin-it-role-later",UUID.randomUUID().toString(),true);
-        var replay=admin.changeRole(1,user,"FINANCE_APPROVER","admin-it-role",key,true);
-        assertThat(first).isEqualTo(replay);assertThat(replay.roleKeys()).doesNotContain("ENTERPRISE_APPROVER");assertThat(admin.user(user).roleKeys()).contains("ENTERPRISE_APPROVER");
+        long user=register("roles");reviewCommands.approve(1,request(user),"admin-it-role-approve",UUID.randomUUID().toString());String key=UUID.randomUUID().toString();
+        var first=userCommands.changeRole(1,user,"FINANCE_APPROVER","admin-it-role",key,true);
+        userCommands.changeRole(1,user,"ENTERPRISE_APPROVER","admin-it-role-later",UUID.randomUUID().toString(),true);
+        var replay=userCommands.changeRole(1,user,"FINANCE_APPROVER","admin-it-role",key,true);
+        assertThat(first).isEqualTo(replay);assertThat(replay.roleKeys()).doesNotContain("ENTERPRISE_APPROVER");assertThat(directoryQueries.user(user).roleKeys()).contains("ENTERPRISE_APPROVER");
         assertThat(jdbc.queryForObject("SELECT authorization_version FROM users WHERE id=?",Long.class,user)).isEqualTo(3);
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM admin_audit_logs WHERE reason='admin-it-role'",Integer.class)).isEqualTo(1);
     }
 
     @Test void disablingAdministratorRevokesRoleAndRestoreDoesNotReturnIt(){
-        long user=register("disable");admin.approve(1,request(user),"admin-it-disable-approve",UUID.randomUUID().toString());admin.changeRole(1,user,"SYSTEM_ADMIN","admin-it-grant-admin",UUID.randomUUID().toString(),true);
-        var disabled=admin.disable(1,user,"admin-it-disable",UUID.randomUUID().toString());assertThat(disabled.status()).isEqualTo("DISABLED");assertThat(disabled.roleKeys()).doesNotContain("SYSTEM_ADMIN");
-        var restored=admin.restore(1,user,"admin-it-restore",UUID.randomUUID().toString());assertThat(restored.status()).isEqualTo("ACTIVE");assertThat(restored.roleKeys()).doesNotContain("SYSTEM_ADMIN");
+        long user=register("disable");reviewCommands.approve(1,request(user),"admin-it-disable-approve",UUID.randomUUID().toString());userCommands.changeRole(1,user,"SYSTEM_ADMIN","admin-it-grant-admin",UUID.randomUUID().toString(),true);
+        var disabled=userCommands.disable(1,user,"admin-it-disable",UUID.randomUUID().toString());assertThat(disabled.status()).isEqualTo("DISABLED");assertThat(disabled.roleKeys()).doesNotContain("SYSTEM_ADMIN");
+        var restored=userCommands.restore(1,user,"admin-it-restore",UUID.randomUUID().toString());assertThat(restored.status()).isEqualTo("ACTIVE");assertThat(restored.roleKeys()).doesNotContain("SYSTEM_ADMIN");
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM admin_audit_logs WHERE reason='admin-it-disable'",Integer.class)).isEqualTo(2);
     }
 
@@ -91,18 +93,18 @@ class AdminManagementMySqlIntegrationTests {
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM admin_audit_logs WHERE operation_id=(SELECT operation_id FROM bootstrap_completion_records WHERE marker_key='INITIAL_SYSTEM_ADMIN')",Integer.class)).isEqualTo(2);
         assertThat(jdbc.queryForObject("SELECT status FROM users WHERE id=1",String.class)).isEqualTo("DISABLED");
         assertThat(jdbc.queryForObject("SELECT status FROM users WHERE id=?",String.class,user)).isEqualTo("ACTIVE");
-        assertThat(admin.user(user).roleKeys()).contains("EMPLOYEE","SYSTEM_ADMIN");
+        assertThat(directoryQueries.user(user).roleKeys()).contains("EMPLOYEE","SYSTEM_ADMIN");
     }
 
     @Test void concurrentReviewAllowsExactlyOneTerminalDecision() throws Exception {
         long user=register("concurrent"),request=request(user);var start=new java.util.concurrent.CountDownLatch(1);var pool=java.util.concurrent.Executors.newFixedThreadPool(2);
-        try{var calls=java.util.List.of(true,false).stream().map(approve->pool.submit(()->{start.await();try{if(approve)admin.approve(1,request,"admin-it-concurrent",UUID.randomUUID().toString());else admin.reject(1,request,"admin-it-concurrent",UUID.randomUUID().toString());return "OK";}catch(AdminManagementException e){return e.reason().name();}})).toList();start.countDown();var outcomes=java.util.List.of(calls.get(0).get(),calls.get(1).get());assertThat(outcomes).contains("OK");assertThat(outcomes.stream().filter("OK"::equals).count()).isEqualTo(1);assertThat(jdbc.queryForObject("SELECT COUNT(DISTINCT status) FROM membership_requests WHERE id=? AND status IN ('APPROVED','REJECTED')",Integer.class,request)).isEqualTo(1);}finally{pool.shutdownNow();}
+        try{var calls=java.util.List.of(true,false).stream().map(approve->pool.submit(()->{start.await();try{if(approve)reviewCommands.approve(1,request,"admin-it-concurrent",UUID.randomUUID().toString());else reviewCommands.reject(1,request,"admin-it-concurrent",UUID.randomUUID().toString());return "OK";}catch(AdminManagementException e){return e.reason().name();}})).toList();start.countDown();var outcomes=java.util.List.of(calls.get(0).get(),calls.get(1).get());assertThat(outcomes).contains("OK");assertThat(outcomes.stream().filter("OK"::equals).count()).isEqualTo(1);assertThat(jdbc.queryForObject("SELECT COUNT(DISTINCT status) FROM membership_requests WHERE id=? AND status IN ('APPROVED','REJECTED')",Integer.class,request)).isEqualTo(1);}finally{pool.shutdownNow();}
     }
 
     @Test void hierarchicalReviewScopeSeparatesRootGlobalAndDepartmentAdministrators(){
         long departmentAdmin=identities.register(new RegistrationRequest("admin.it.department","Department Admin",
                 "admin.it.department@example.test","Password-123",1L,"DEPARTMENT_ADMIN"));
-        admin.approve(1,request(departmentAdmin),"admin-it-department-admin",UUID.randomUUID().toString());
+        reviewCommands.approve(1,request(departmentAdmin),"admin-it-department-admin",UUID.randomUUID().toString());
         long sameDepartment=register("same-department");
         long otherDepartment=identities.register(new RegistrationRequest("admin.it.other","Other Department",
                 "admin.it.other@example.test","Password-123",2L,"EMPLOYEE"));
@@ -110,17 +112,17 @@ class AdminManagementMySqlIntegrationTests {
                 "admin.it.global@example.test","Password-123",1L,"SYSTEM_ADMIN"));
         long root=jdbc.queryForObject("SELECT id FROM users WHERE username='root.approver'",Long.class);
 
-        assertThat(admin.listReviews(departmentAdmin,"PENDING",null,null,0,20).items())
+        assertThat(reviewQueries.list(departmentAdmin,"PENDING",null,null,0,20).items())
                 .extracting(item->item.user().userId()).containsExactly(sameDepartment);
-        assertThatThrownBy(()->admin.review(departmentAdmin,request(otherDepartment)))
+        assertThatThrownBy(()->reviewQueries.get(departmentAdmin,request(otherDepartment)))
                 .isInstanceOfSatisfying(AdminManagementException.class,e->
                         assertThat(e.reason()).isEqualTo(AdminManagementException.Reason.IDENTITY_REVIEW_ACCESS_DENIED));
-        assertThatThrownBy(()->admin.approve(1,request(globalCandidate),"admin-it-global-denied",UUID.randomUUID().toString()))
+        assertThatThrownBy(()->reviewCommands.approve(1,request(globalCandidate),"admin-it-global-denied",UUID.randomUUID().toString()))
                 .isInstanceOfSatisfying(AdminManagementException.class,e->
                         assertThat(e.reason()).isEqualTo(AdminManagementException.Reason.IDENTITY_REVIEW_ACCESS_DENIED));
-        assertThat(admin.listReviews(root,"PENDING",null,null,0,20).items())
+        assertThat(reviewQueries.list(root,"PENDING",null,null,0,20).items())
                 .extracting(item->item.user().userId()).containsExactly(globalCandidate);
-        assertThat(admin.approve(root,request(globalCandidate),"admin-it-root-approve",UUID.randomUUID().toString())
+        assertThat(reviewCommands.approve(root,request(globalCandidate),"admin-it-root-approve",UUID.randomUUID().toString())
                 .user().roleKeys()).contains("EMPLOYEE","SYSTEM_ADMIN");
     }
 
@@ -128,3 +130,4 @@ class AdminManagementMySqlIntegrationTests {
     private long request(long user){return jdbc.queryForObject("SELECT id FROM membership_requests WHERE user_id=? AND status='PENDING'",Long.class,user);}
     private static String required(String n){String v=System.getenv(n);if(v==null||v.isBlank())throw new IllegalStateException(n+" is required");return v;}
 }
+
