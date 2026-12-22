@@ -11,9 +11,9 @@ import {
   ElTag,
 } from "element-plus";
 import {
+  adminDepartmentOptions,
   listRoles,
   listUsers,
-  templateDepartments,
   type AdminDepartment,
   type AdminRole,
   type AdminUser,
@@ -58,7 +58,7 @@ function search() {
 onMounted(async () => {
   try {
     [departments.value, roles.value] = await Promise.all([
-      templateDepartments(),
+      adminDepartmentOptions(),
       listRoles(),
     ]);
   } catch (error) {

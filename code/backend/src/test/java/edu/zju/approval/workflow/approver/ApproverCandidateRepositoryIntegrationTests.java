@@ -209,6 +209,31 @@ class ApproverCandidateRepositoryIntegrationTests {
                 .isEmpty();
     }
 
+    @Test
+    void inheritsTheNearestConfiguredDepartmentApprover() {
+        String duty = "CANDIDATE_HIERARCHY";
+        long parent = insertDepartment("CANDIDATE_PARENT", DepartmentStatus.ACTIVE);
+        long child = insertDepartment("CANDIDATE_CHILD", DepartmentStatus.ACTIVE);
+        jdbcTemplate.update("UPDATE departments SET parent_id=? WHERE id=?", parent, child);
+        long parentPosition = insertPosition(parent, duty, JANUARY_START, null,
+                ApprovalPositionStatus.ACTIVE);
+        long parentAssignment = insertAssignment(parentPosition, 2,
+                PositionAssignmentType.PRIMARY, JANUARY_START, null);
+
+        assertThat(repository.findEffectiveAssignments(child, duty, JANUARY_START.plusDays(1)))
+                .extracting(ApproverCandidateRecord::assignmentId)
+                .containsExactly(parentAssignment);
+
+        long childPosition = insertPosition(child, duty, JANUARY_START, null,
+                ApprovalPositionStatus.ACTIVE);
+        long childAssignment = insertAssignment(childPosition, 3,
+                PositionAssignmentType.PRIMARY, JANUARY_START, null);
+
+        assertThat(repository.findEffectiveAssignments(child, duty, JANUARY_START.plusDays(1)))
+                .extracting(ApproverCandidateRecord::assignmentId)
+                .containsExactly(childAssignment);
+    }
+
     private long insertUser(long departmentId, String username, ApproverUserStatus status) {
         var keys = new GeneratedKeyHolder();
         jdbcTemplate.update(connection -> {

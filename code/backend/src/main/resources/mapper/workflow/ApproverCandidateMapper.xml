@@ -3,6 +3,25 @@
 <mapper namespace="edu.zju.approval.workflow.approver.ApproverCandidateMapper">
     <select id="findEffectiveAssignments"
             resultType="edu.zju.approval.workflow.approver.ApproverCandidateRecord">
+        WITH RECURSIVE department_chain AS (
+            SELECT id, parent_id, 0 AS hierarchy_depth
+            FROM departments
+            WHERE id = #{departmentId}
+            UNION ALL
+            SELECT parent.id, parent.parent_id, child.hierarchy_depth + 1
+            FROM departments parent
+            JOIN department_chain child ON child.parent_id = parent.id
+        ), nearest_position AS (
+            SELECT MIN(chain.hierarchy_depth) AS hierarchy_depth
+            FROM department_chain chain
+            JOIN approval_positions position ON position.department_id = chain.id
+            JOIN position_assignments assignment ON assignment.position_id = position.id
+            WHERE position.duty_key = #{dutyKey}
+              AND position.effective_from &lt;= #{effectiveAt}
+              AND (position.effective_to IS NULL OR position.effective_to &gt; #{effectiveAt})
+              AND assignment.assigned_at &lt;= #{effectiveAt}
+              AND (assignment.ended_at IS NULL OR assignment.ended_at &gt; #{effectiveAt})
+        )
         SELECT pa.id AS assignment_id,
                pa.user_id,
                p.department_id,
@@ -19,13 +38,14 @@
         FROM position_assignments pa
         JOIN approval_positions p ON p.id = pa.position_id
         JOIN departments d ON d.id = p.department_id
+        JOIN department_chain chain ON chain.id = p.department_id
+        JOIN nearest_position nearest ON nearest.hierarchy_depth = chain.hierarchy_depth
         JOIN users u ON u.id = pa.user_id
-        WHERE p.department_id = #{departmentId}
-          AND p.duty_key = #{dutyKey}
+        WHERE p.duty_key = #{dutyKey}
           AND p.effective_from &lt;= #{effectiveAt}
           AND (p.effective_to IS NULL OR p.effective_to &gt; #{effectiveAt})
           AND pa.assigned_at &lt;= #{effectiveAt}
           AND (pa.ended_at IS NULL OR pa.ended_at &gt; #{effectiveAt})
-        ORDER BY pa.id
+        ORDER BY chain.hierarchy_depth, pa.id
     </select>
 </mapper>

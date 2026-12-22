@@ -1,5 +1,13 @@
 import { reactive } from "vue";
-import { clearCsrf, csrfHeaders, http, refreshCsrf } from "./http";
+import {
+  clearCsrf,
+  csrfHeaders,
+  finishSessionInvalidation,
+  http,
+  invalidateSessionRequests,
+  markAuthenticatedSession,
+  refreshCsrf,
+} from "./http";
 import type { DepartmentSummary, UserSession } from "./types";
 
 export interface RegistrationRoleOption {
@@ -15,9 +23,11 @@ export interface RegistrationOptions {
   roles: RegistrationRoleOption[];
 }
 
-export const authState = reactive<{ user: UserSession | null; ready: boolean }>(
-  { user: null, ready: false },
-);
+export const authState = reactive<{
+  user: UserSession | null;
+  ready: boolean;
+  loggingOut: boolean;
+}>({ user: null, ready: false, loggingOut: false });
 
 http.interceptors.response.use(
   (response) => response,
@@ -33,6 +43,7 @@ http.interceptors.response.use(
 export async function restoreSession(): Promise<void> {
   try {
     authState.user = (await http.get<UserSession>("/auth/me")).data;
+    markAuthenticatedSession();
   } catch {
     authState.user = null;
   } finally {
@@ -49,15 +60,28 @@ export async function login(username: string, password: string): Promise<void> {
       { headers: await csrfHeaders() },
     )
   ).data;
+  markAuthenticatedSession();
   clearCsrf();
   await refreshCsrf();
   authState.ready = true;
 }
 
 export async function logout(): Promise<void> {
-  await http.post("/auth/logout", null, { headers: await csrfHeaders() });
+  authState.loggingOut = true;
+  authState.ready = true;
+  invalidateSessionRequests();
   authState.user = null;
-  clearCsrf();
+  try {
+    await http.post("/auth/logout", null, { headers: await csrfHeaders() });
+  } finally {
+    clearCsrf();
+  }
+}
+
+export function completeLogout(): void {
+  authState.user = null;
+  authState.loggingOut = false;
+  finishSessionInvalidation();
 }
 
 export async function registrationOptions(): Promise<RegistrationOptions> {
@@ -90,4 +114,20 @@ export async function updateProfile(payload: {
       headers: await csrfHeaders(),
     })
   ).data;
+}
+
+export async function uploadAvatar(file: File): Promise<void> {
+  const data = new FormData();
+  data.append("file", file);
+  const response = await http.put<{ avatarVersion: number }>(
+    "/auth/me/avatar",
+    data,
+    { headers: await csrfHeaders() },
+  );
+  if (authState.user) authState.user.avatarVersion = response.data.avatarVersion;
+}
+
+export async function deleteAvatar(): Promise<void> {
+  await http.delete("/auth/me/avatar", { headers: await csrfHeaders() });
+  if (authState.user) authState.user.avatarVersion = null;
 }

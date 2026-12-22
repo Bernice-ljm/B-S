@@ -12,5 +12,6 @@ public record AuthResponse(
         String status,
         DepartmentRecord department,
         Set<String> roleKeys,
-        MembershipRequestResponse membershipRequest) {
+        MembershipRequestResponse membershipRequest,
+        Long avatarVersion) {
 }

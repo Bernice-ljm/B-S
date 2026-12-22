@@ -96,10 +96,13 @@ public final class AdminDirectoryQueryService {
     return records.findUser(userId);
   }
 
-  List<AdminModels.RoleView> roles() {
+  List<AdminModels.RoleView> roles(long actorId) {
+    String excludedRoles = isRootAdmin(actorId)
+      ? "('ROOT_ADMIN')"
+      : "('ROOT_ADMIN','SYSTEM_ADMIN')";
     return jdbc.query(
       "SELECT role_key,display_name,status FROM roles " +
-        "WHERE role_key<>'ROOT_ADMIN' ORDER BY role_key",
+        "WHERE role_key NOT IN " + excludedRoles + " ORDER BY role_key",
       (rs, row) ->
         new AdminModels.RoleView(
           rs.getString(1),
@@ -107,6 +110,30 @@ public final class AdminDirectoryQueryService {
           rs.getString(3)
         )
     );
+  }
+
+  List<AdminModels.DepartmentView> departmentOptions() {
+    return jdbc.query(
+      "SELECT id,department_code,name,status FROM departments " +
+        "WHERE status='ACTIVE' ORDER BY name,id",
+      (rs, row) ->
+        new AdminModels.DepartmentView(
+          rs.getLong(1),
+          rs.getString(2),
+          rs.getString(3),
+          rs.getString(4)
+        )
+    );
+  }
+
+  private boolean isRootAdmin(long actorId) {
+    Integer count = jdbc.queryForObject(
+      "SELECT COUNT(*) FROM user_roles ur JOIN roles r ON r.id=ur.role_id " +
+        "WHERE ur.user_id=? AND r.role_key='ROOT_ADMIN' AND r.status='ACTIVE'",
+      Integer.class,
+      actorId
+    );
+    return count != null && count > 0;
   }
 
   AdminModels.PageView<AdminModels.ManagedDepartmentView> listDepartments(

@@ -13,6 +13,7 @@ import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.http.converter.HttpMessageNotReadableException;
 import edu.zju.approval.user.UserIdentityException;
+import edu.zju.approval.auth.UserAvatarException;
 import edu.zju.approval.admin.AdminManagementException;
 import edu.zju.approval.attachment.AttachmentException;
 import edu.zju.approval.notification.NotificationException;
@@ -107,7 +108,8 @@ public class GlobalExceptionHandler {
         HttpStatus status = switch (exception.reason()) {
             case IDENTITY_REVIEW_NOT_FOUND, USER_NOT_FOUND, ROLE_NOT_FOUND, DEPARTMENT_NOT_FOUND,
                     WORKFLOW_TEMPLATE_NOT_FOUND, WORKFLOW_TEMPLATE_VERSION_NOT_FOUND -> HttpStatus.NOT_FOUND;
-            case IDENTITY_REVIEW_ACCESS_DENIED, ROOT_ADMIN_PROTECTED, SELF_IDENTITY_REVIEW_FORBIDDEN, SELF_ACCOUNT_STATE_CHANGE_FORBIDDEN,
+            case IDENTITY_REVIEW_ACCESS_DENIED, ROOT_ADMIN_PROTECTED, SYSTEM_ADMIN_GOVERNANCE_REQUIRED,
+                    SELF_IDENTITY_REVIEW_FORBIDDEN, SELF_ACCOUNT_STATE_CHANGE_FORBIDDEN,
                     SELF_ROLE_CHANGE_FORBIDDEN -> HttpStatus.FORBIDDEN;
             case INVALID_QUERY, WORKFLOW_TEMPLATE_INVALID -> HttpStatus.UNPROCESSABLE_ENTITY;
             default -> HttpStatus.CONFLICT;
@@ -208,5 +210,18 @@ public class GlobalExceptionHandler {
                 request.getRequestURI(),
                 Instant.now());
         return ResponseEntity.status(HttpStatus.UNPROCESSABLE_ENTITY).body(error);
+    }
+
+    @ExceptionHandler(UserAvatarException.class)
+    ResponseEntity<ApiError> handleAvatar(UserAvatarException exception, HttpServletRequest request) {
+        HttpStatus status = switch (exception.reason()) {
+            case INVALID_FILE -> HttpStatus.UNPROCESSABLE_ENTITY;
+            case TOO_LARGE -> HttpStatus.PAYLOAD_TOO_LARGE;
+            case NOT_FOUND -> HttpStatus.NOT_FOUND;
+            case STORAGE_UNAVAILABLE -> HttpStatus.SERVICE_UNAVAILABLE;
+        };
+        return ResponseEntity.status(status).body(new ApiError(
+                "AVATAR_" + exception.reason().name(), exception.getMessage(),
+                request.getRequestURI(), Instant.now()));
     }
 }

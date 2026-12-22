@@ -15,10 +15,10 @@ import {
   ElTag,
 } from "element-plus";
 import {
+  adminDepartmentOptions,
   createDepartment,
   listDepartments,
   setDepartmentEnabled,
-  templateDepartments,
   updateDepartment,
   type AdminDepartment,
   type ManagedDepartment,
@@ -66,7 +66,7 @@ async function load(): Promise<void> {
 }
 
 async function refreshOptions(): Promise<void> {
-  parentOptions.value = await templateDepartments();
+  parentOptions.value = await adminDepartmentOptions();
 }
 
 function openCreate(): void {

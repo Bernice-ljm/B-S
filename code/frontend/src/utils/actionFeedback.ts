@@ -20,6 +20,7 @@ export async function showActionFeedback(
   message: string,
   options: FeedbackOptions = {},
 ): Promise<void> {
+  if (!message.trim()) return;
   const type = options.type ?? "success";
   await ElMessageBox.alert(
     message,

@@ -1,4 +1,4 @@
-import axios from "axios";
+import axios, { type AxiosRequestConfig } from "axios";
 
 export const http = axios.create({
   baseURL: "/api",
@@ -8,6 +8,79 @@ export const http = axios.create({
     Accept: "application/json",
   },
 });
+
+type SessionAwareConfig = AxiosRequestConfig & {
+  __sessionGeneration?: number;
+  __silentError?: boolean;
+};
+
+let sessionGeneration = 0;
+let sessionInvalidating = false;
+let anonymousSession = false;
+
+http.interceptors.request.use((config) => {
+  const sessionConfig = config as SessionAwareConfig;
+  sessionConfig.__sessionGeneration = sessionGeneration;
+  if (sessionInvalidating) sessionConfig.__silentError = true;
+  return config;
+});
+
+http.interceptors.response.use(
+  (response) => {
+    const config = response.config as SessionAwareConfig;
+    if (
+      config.__sessionGeneration !== undefined &&
+      config.__sessionGeneration < sessionGeneration
+    ) {
+      config.__silentError = true;
+      return Promise.reject(
+        new axios.CanceledError(
+          "The authenticated session changed before the request completed",
+          response.config,
+          response.request,
+        ),
+      );
+    }
+    return response;
+  },
+  (error) => {
+    const config = error?.config as SessionAwareConfig | undefined;
+    if (
+      config?.__sessionGeneration !== undefined &&
+      config.__sessionGeneration < sessionGeneration
+    ) {
+      config.__silentError = true;
+    }
+    return Promise.reject(error);
+  },
+);
+
+export function invalidateSessionRequests(): void {
+  sessionGeneration += 1;
+  sessionInvalidating = true;
+  anonymousSession = true;
+}
+
+export function finishSessionInvalidation(): void {
+  sessionInvalidating = false;
+}
+
+export function markAuthenticatedSession(): void {
+  anonymousSession = false;
+}
+
+export function isSilentHttpError(error: unknown): boolean {
+  if (!axios.isAxiosError(error)) return false;
+  const config = error.config as SessionAwareConfig | undefined;
+  return Boolean(config?.__silentError) ||
+    (anonymousSession &&
+      error.response?.status === 401 &&
+      !isCredentialSubmission(config?.url));
+}
+
+function isCredentialSubmission(url: string | undefined): boolean {
+  return url === "/auth/login";
+}
 
 let csrfHeader = "X-XSRF-TOKEN";
 let csrfToken: string | null = null;
@@ -30,6 +103,7 @@ export function clearCsrf(): void {
 }
 
 export function readableHttpError(error: unknown): string {
+  if (isSilentHttpError(error)) return "";
   if (axios.isAxiosError(error)) {
     const data = error.response?.data as { message?: string } | undefined;
     if (data?.message) return data.message;

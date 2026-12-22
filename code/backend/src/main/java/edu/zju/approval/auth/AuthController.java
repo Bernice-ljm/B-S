@@ -47,6 +47,7 @@ public class AuthController {
     private final DepartmentReapplicationService reapplicationService;
     private final SessionAuthenticationStrategy sessionAuthenticationStrategy;
     private final SecurityContextRepository securityContextRepository;
+    private final UserAvatarService userAvatarService;
 
     public AuthController(
             AuthenticationManager authenticationManager,
@@ -57,7 +58,8 @@ public class AuthController {
             RoleMapper roleMapper,
             DepartmentReapplicationService reapplicationService,
             SessionAuthenticationStrategy sessionAuthenticationStrategy,
-            SecurityContextRepository securityContextRepository) {
+            SecurityContextRepository securityContextRepository,
+            UserAvatarService userAvatarService) {
         this.authenticationManager = authenticationManager;
         this.userQueryService = userQueryService;
         this.userIdentityService = userIdentityService;
@@ -67,6 +69,7 @@ public class AuthController {
         this.reapplicationService = reapplicationService;
         this.sessionAuthenticationStrategy = sessionAuthenticationStrategy;
         this.securityContextRepository = securityContextRepository;
+        this.userAvatarService = userAvatarService;
     }
 
     @GetMapping("/registration-options")
@@ -164,8 +167,10 @@ public class AuthController {
                 .map(m -> new MembershipRequestResponse(m.id(),m.requestType(),m.status(),
                         new DepartmentOption(m.requestedDepartmentId(),m.requestedDepartmentCode(),m.requestedDepartmentName())))
                 .orElse(null);
+        long avatarVersion = userAvatarService.version(profile.id());
         return new AuthResponse(
                 profile.id(), profile.username(), profile.fullName(), profile.email(),
-                profile.status(), profile.department(), roleKeys, membership);
+                profile.status(), profile.department(), roleKeys, membership,
+                avatarVersion == 0L ? null : avatarVersion);
     }
 }

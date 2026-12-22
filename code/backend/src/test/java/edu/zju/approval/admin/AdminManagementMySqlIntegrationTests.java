@@ -126,6 +126,15 @@ class AdminManagementMySqlIntegrationTests {
                 .user().roleKeys()).contains("EMPLOYEE","SYSTEM_ADMIN");
     }
 
+    @Test void roleCatalogReservesSystemAdministratorGovernanceForRoot(){
+        long root=jdbc.queryForObject("SELECT id FROM users WHERE username='root.approver'",Long.class);
+
+        assertThat(directoryQueries.roles(1)).extracting(AdminModels.RoleView::roleKey)
+                .doesNotContain("ROOT_ADMIN","SYSTEM_ADMIN");
+        assertThat(directoryQueries.roles(root)).extracting(AdminModels.RoleView::roleKey)
+                .contains("SYSTEM_ADMIN").doesNotContain("ROOT_ADMIN");
+    }
+
     private long register(String suffix){return identities.register(new RegistrationRequest("admin.it."+suffix,"Admin IT","admin.it."+suffix+"@example.test","Password-123",1L));}
     private long request(long user){return jdbc.queryForObject("SELECT id FROM membership_requests WHERE user_id=? AND status='PENDING'",Long.class,user);}
     private static String required(String n){String v=System.getenv(n);if(v==null||v.isBlank())throw new IllegalStateException(n+" is required");return v;}

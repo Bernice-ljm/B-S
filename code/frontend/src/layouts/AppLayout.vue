@@ -23,7 +23,7 @@ import xIcon from "@iconify-icons/lucide/x";
 import { ElBadge, ElNotification } from "element-plus";
 import { computed, onUnmounted, ref, watch } from "vue";
 import { RouterView, useRoute, useRouter } from "vue-router";
-import { authState, logout } from "@/api/auth";
+import { authState, completeLogout, logout } from "@/api/auth";
 import { notificationState, notificationsApi } from "@/api/notifications";
 import {
   actionQueueState,
@@ -31,6 +31,7 @@ import {
   refreshActionQueues,
 } from "@/api/actionQueues";
 import { NotificationPollingController } from "@/notifications/notificationPolling";
+import UserAvatar from "@/components/UserAvatar.vue";
 
 const router = useRouter();
 const route = useRoute();
@@ -44,6 +45,10 @@ const canReviewIdentity = computed(() =>
   ),
 );
 const isSystemAdmin = computed(() => roles.value.includes("SYSTEM_ADMIN"));
+const isRootAdmin = computed(() => roles.value.includes("ROOT_ADMIN"));
+const isPlatformAdmin = computed(
+  () => isSystemAdmin.value || isRootAdmin.value,
+);
 const isDepartmentManager = computed(() =>
   roles.value.includes("DEPARTMENT_MANAGER"),
 );
@@ -90,8 +95,17 @@ async function refreshHeaderCounts() {
 async function signOut() {
   polling.stop();
   clearActionQueues();
-  await logout();
-  await router.replace("/login");
+  try {
+    await logout();
+  } catch {
+    // Local session state is still cleared when the server is temporarily unavailable.
+  } finally {
+    try {
+      await router.replace("/login");
+    } finally {
+      completeLogout();
+    }
+  }
 }
 
 const polling = new NotificationPollingController({
@@ -200,9 +214,13 @@ onUnmounted(() => {
             /></el-badge>
           </router-link>
           <router-link class="header-profile-link" to="/profile">
-            <span class="header-avatar" aria-hidden="true">{{
-              authState.user.fullName.slice(0, 1)
-            }}</span>
+            <UserAvatar
+              class="header-avatar"
+              :full-name="authState.user.fullName"
+              :username="authState.user.username"
+              :avatar-version="authState.user.avatarVersion"
+              decorative
+            />
             <span class="header-user-copy">
               <strong>{{ authState.user.fullName }}</strong>
               <small>{{
@@ -317,7 +335,7 @@ onUnmounted(() => {
             </section>
 
             <section
-              v-if="isSystemAdmin"
+              v-if="isPlatformAdmin"
               class="nav-section"
               aria-labelledby="nav-admin"
             >
@@ -328,13 +346,13 @@ onUnmounted(() => {
               <router-link to="/admin/departments"
                 ><Icon :icon="buildingIcon" /><span>部门管理</span></router-link
               >
-              <router-link to="/admin/workflow-templates"
+              <router-link v-if="isSystemAdmin" to="/admin/workflow-templates"
                 ><Icon :icon="networkIcon" /><span>流程模板</span></router-link
               >
-              <router-link to="/admin/statistics"
+              <router-link v-if="isSystemAdmin" to="/admin/statistics"
                 ><Icon :icon="chartIcon" /><span>统计分析</span></router-link
               >
-              <router-link to="/admin/system-configuration"
+              <router-link v-if="isSystemAdmin" to="/admin/system-configuration"
                 ><Icon :icon="settingsIcon" /><span>系统配置</span></router-link
               >
               <router-link to="/admin/audit-logs"
@@ -351,9 +369,13 @@ onUnmounted(() => {
         </nav>
 
         <div class="sidebar-account">
-          <span class="account-avatar" aria-hidden="true">{{
-            authState.user.fullName.slice(0, 1)
-          }}</span>
+          <UserAvatar
+            class="account-avatar"
+            :full-name="authState.user.fullName"
+            :username="authState.user.username"
+            :avatar-version="authState.user.avatarVersion"
+            decorative
+          />
           <span class="account-copy"
             ><strong>{{ authState.user.fullName }}</strong
             ><small>{{

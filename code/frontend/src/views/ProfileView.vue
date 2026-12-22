@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, reactive, ref } from "vue";
+import { onMounted, reactive, ref } from "vue";
 import {
   ElAlert,
   ElButton,
@@ -8,18 +8,21 @@ import {
   ElInput,
   ElTag,
 } from "element-plus";
-import { authState, refreshProfile, updateProfile } from "@/api/auth";
+import {
+  authState,
+  deleteAvatar,
+  refreshProfile,
+  updateProfile,
+  uploadAvatar,
+} from "@/api/auth";
 import { readableHttpError } from "@/api/http";
-import { showActionFeedback } from "@/utils/actionFeedback";
+import { confirmAction, showActionFeedback } from "@/utils/actionFeedback";
 import { displayLabel, statusTagType } from "@/utils/displayLabels";
+import UserAvatar from "@/components/UserAvatar.vue";
 const busy = ref(false),
   form = reactive({ fullName: "", email: "" });
-const initial = computed(
-  () =>
-    authState.user?.fullName?.trim().slice(0, 1) ||
-    authState.user?.username.slice(0, 1).toUpperCase() ||
-    "用",
-);
+const avatarBusy = ref(false);
+const avatarInput = ref<HTMLInputElement | null>(null);
 function reset() {
   form.fullName = authState.user?.fullName || "";
   form.email = authState.user?.email || "";
@@ -44,6 +47,49 @@ async function save() {
     busy.value = false;
   }
 }
+
+function chooseAvatar() {
+  avatarInput.value?.click();
+}
+
+async function changeAvatar(event: Event) {
+  const input = event.target as HTMLInputElement;
+  const file = input.files?.[0];
+  input.value = "";
+  if (!file) return;
+  if (!(["image/jpeg", "image/png"] as string[]).includes(file.type)) {
+    await showActionFeedback("请选择 JPEG 或 PNG 图片。", { type: "warning" });
+    return;
+  }
+  if (file.size > 2 * 1024 * 1024) {
+    await showActionFeedback("头像文件不能超过 2 MB。", { type: "warning" });
+    return;
+  }
+  avatarBusy.value = true;
+  try {
+    await uploadAvatar(file);
+    await showActionFeedback("头像已更新。");
+  } catch (error) {
+    await showActionFeedback(readableHttpError(error), { type: "error" });
+  } finally {
+    avatarBusy.value = false;
+  }
+}
+
+async function restoreDefaultAvatar() {
+  if (!authState.user?.avatarVersion) return;
+  const confirmed = await confirmAction("恢复默认头像后，将显示姓名首字。", "恢复默认头像");
+  if (!confirmed) return;
+  avatarBusy.value = true;
+  try {
+    await deleteAvatar();
+    await showActionFeedback("已恢复默认头像。");
+  } catch (error) {
+    await showActionFeedback(readableHttpError(error), { type: "error" });
+  } finally {
+    avatarBusy.value = false;
+  }
+}
 </script>
 <template>
   <section v-if="authState.user">
@@ -58,7 +104,12 @@ async function save() {
       :closable="false"
     />
     <div class="profile-summary">
-      <div class="avatar">{{ initial }}</div>
+      <UserAvatar
+        class="avatar"
+        :full-name="authState.user.fullName"
+        :username="authState.user.username"
+        :avatar-version="authState.user.avatarVersion"
+      />
       <div class="identity">
         <h2>{{ authState.user.fullName }}</h2>
         <p>
@@ -76,6 +127,23 @@ async function save() {
             >{{ displayLabel(role) }}</el-tag
           >
         </div>
+      </div>
+      <div class="avatar-actions">
+        <input
+          ref="avatarInput"
+          class="avatar-input"
+          type="file"
+          accept="image/jpeg,image/png"
+          aria-label="选择新头像"
+          @change="changeAvatar"
+        />
+        <el-button :loading="avatarBusy" @click="chooseAvatar">更换头像</el-button>
+        <el-button
+          v-if="authState.user.avatarVersion"
+          :disabled="avatarBusy"
+          @click="restoreDefaultAvatar"
+        >恢复默认</el-button>
+        <small>支持 JPEG、PNG，最大 2 MB</small>
       </div>
     </div>
     <div class="profile-grid">
@@ -137,6 +205,25 @@ async function save() {
   font-size: 24px;
   font-weight: 700;
 }
+.avatar-input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.avatar-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-left: auto;
+}
+.avatar-actions small {
+  margin-left: 4px;
+  color: #6b7b83;
+}
 .identity h2,
 .profile-grid h2 {
   margin: 0;
@@ -187,6 +274,12 @@ async function save() {
   }
   .profile-summary {
     align-items: flex-start;
+    flex-wrap: wrap;
+  }
+  .avatar-actions {
+    width: 100%;
+    margin-left: 76px;
+    flex-wrap: wrap;
   }
 }
 </style>

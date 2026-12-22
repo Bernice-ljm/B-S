@@ -37,6 +37,12 @@ public class AdminUserCommandService {
     support.lockUsers(actorId, userId);
     support.verifyAdmin(actorId);
     support.requireNonRootTarget(userId);
+    if (support.hasRole(userId, "SYSTEM_ADMIN") && !support.isRootAdmin(actorId)) {
+      throw support.fail(
+        SYSTEM_ADMIN_GOVERNANCE_REQUIRED,
+        "Only the highest administrator may disable a system administrator"
+      );
+    }
     var idem = support.claim(
       actorId,
       "USER_DISABLE",
@@ -197,6 +203,13 @@ public class AdminUserCommandService {
     support.lockUsers(actorId, userId);
     support.verifyAdmin(actorId);
     support.requireNonRootTarget(userId);
+    if (
+      "SYSTEM_ADMIN".equals(normalizedRole) &&
+      !support.isRootAdmin(actorId)
+    ) throw support.fail(
+      SYSTEM_ADMIN_GOVERNANCE_REQUIRED,
+      "Only the highest administrator may grant or revoke system administrators"
+    );
     String operation = grant ? "ROLE_GRANT" : "ROLE_REVOKE";
     var idem = support.claim(
       actorId,

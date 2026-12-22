@@ -123,7 +123,7 @@ public class AdminCommandSupport {
         "JOIN user_roles ur ON ur.user_id=u.id " +
         "JOIN roles r ON r.id=ur.role_id " +
         "WHERE u.id=? AND u.status='ACTIVE' " +
-        "AND r.role_key='SYSTEM_ADMIN' AND r.status='ACTIVE'",
+        "AND r.role_key IN ('ROOT_ADMIN','SYSTEM_ADMIN') AND r.status='ACTIVE'",
       Integer.class,
       actorId
     );
@@ -131,6 +131,10 @@ public class AdminCommandSupport {
       USER_STATE_CONFLICT,
       "Administrator authority changed"
     );
+  }
+
+  boolean isRootAdmin(long actorId) {
+    return hasRole(actorId, "ROOT_ADMIN");
   }
 
   AdminCommandJournal.Entry claim(

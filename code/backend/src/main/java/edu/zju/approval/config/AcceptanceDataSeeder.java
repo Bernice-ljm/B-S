@@ -20,14 +20,17 @@ public class AcceptanceDataSeeder implements ApplicationRunner {
   private final JdbcTemplate jdbc;
   private final PasswordEncoder passwordEncoder;
   private final String password;
+  private final AcceptanceWorkflowEvidenceSeeder workflowEvidenceSeeder;
 
   public AcceptanceDataSeeder(
     JdbcTemplate jdbc,
     PasswordEncoder passwordEncoder,
+    AcceptanceWorkflowEvidenceSeeder workflowEvidenceSeeder,
     @Value("${app.acceptance-seed.password:}") String password
   ) {
     this.jdbc = jdbc;
     this.passwordEncoder = passwordEncoder;
+    this.workflowEvidenceSeeder = workflowEvidenceSeeder;
     this.password = password;
   }
 
@@ -236,6 +239,7 @@ public class AcceptanceDataSeeder implements ApplicationRunner {
         fixture.applicationNo()
       );
       seedApplicationDetails(applicationId, fixture, acceptanceVersionId);
+      workflowEvidenceSeeder.seed(applicationId, fixture);
     }
   }
 

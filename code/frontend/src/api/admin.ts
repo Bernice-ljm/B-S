@@ -178,6 +178,10 @@ export const listDepartments = (params: Record<string, unknown>) =>
   http
     .get<Page<ManagedDepartment>>("/admin/departments", { params })
     .then((r) => r.data);
+export const adminDepartmentOptions = () =>
+  http
+    .get<AdminDepartment[]>("/admin/departments/options")
+    .then((r) => r.data);
 export const createDepartment = async (body: DepartmentCommand) =>
   http
     .post<ManagedDepartment>("/admin/departments", body, {

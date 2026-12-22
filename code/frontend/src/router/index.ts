@@ -98,31 +98,31 @@ const router = createRouter({
       path: "/admin/users",
       name: "admin-users",
       component: () => import("@/views/admin/AdminUsersView.vue"),
-      meta: { admin: true },
+      meta: { platformAdmin: true },
     },
     {
       path: "/admin/departments",
       name: "admin-departments",
       component: () => import("@/views/admin/AdminDepartmentsView.vue"),
-      meta: { admin: true },
+      meta: { platformAdmin: true },
     },
     {
       path: "/admin/users/:id",
       name: "admin-user-detail",
       component: () => import("@/views/admin/AdminUserDetailView.vue"),
-      meta: { admin: true },
+      meta: { platformAdmin: true },
     },
     {
       path: "/admin/users/:id/roles",
       name: "admin-user-roles",
       component: () => import("@/views/admin/AdminUserDetailView.vue"),
-      meta: { admin: true },
+      meta: { platformAdmin: true },
     },
     {
       path: "/admin/audit-logs",
       name: "admin-audit-logs",
       component: () => import("@/views/admin/AdminAuditLogsView.vue"),
-      meta: { admin: true },
+      meta: { platformAdmin: true },
     },
     {
       path: "/admin/workflow-templates",
@@ -146,6 +146,9 @@ const router = createRouter({
 });
 
 router.beforeEach(async (to) => {
+  if (authState.loggingOut) {
+    return to.name === "login" ? true : { name: "login" };
+  }
   if (!authState.ready) await restoreSession();
   if (!to.meta.public && !authState.user)
     return { name: "login", query: { redirect: to.fullPath } };
@@ -155,6 +158,13 @@ router.beforeEach(async (to) => {
   )
     return { name: "profile" };
   if (to.meta.admin && !authState.user?.roleKeys.includes("SYSTEM_ADMIN"))
+    return { name: "dashboard" };
+  if (
+    to.meta.platformAdmin &&
+    !authState.user?.roleKeys.some((role) =>
+      ["ROOT_ADMIN", "SYSTEM_ADMIN"].includes(role),
+    )
+  )
     return { name: "dashboard" };
   if (
     to.meta.identityReviewer &&

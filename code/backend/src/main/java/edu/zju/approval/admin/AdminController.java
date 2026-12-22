@@ -168,6 +168,11 @@ public class AdminController {
         return directoryQueries.listDepartments(status, keyword, page, size);
     }
 
+    @GetMapping("/departments/options")
+    java.util.List<AdminModels.DepartmentView> departmentOptions() {
+        return directoryQueries.departmentOptions();
+    }
+
     @PostMapping("/departments")
     @ResponseStatus(HttpStatus.CREATED)
     AdminModels.ManagedDepartmentView createDepartment(@Valid @RequestBody DepartmentCommand command) {
@@ -209,7 +214,7 @@ public class AdminController {
     }
 
     @GetMapping("/roles")
-    java.util.List<AdminModels.RoleView> roles() { return directoryQueries.roles(); }
+    java.util.List<AdminModels.RoleView> roles() { return directoryQueries.roles(actorId()); }
 
     @PostMapping("/users/{userId}/role-grants")
     AdminModels.UserView grant(@PathVariable long userId, @Valid @RequestBody RoleCommand command) {

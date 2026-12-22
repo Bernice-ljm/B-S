@@ -10,6 +10,7 @@ export interface UserSession {
   department: DepartmentSummary | null
   roleKeys: string[]
   membershipRequest: MembershipRequest | null
+  avatarVersion?: number | null
 }
 
 export interface Page<T> { items: T[]; total: number; page: number; size: number }
