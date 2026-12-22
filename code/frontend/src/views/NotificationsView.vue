@@ -86,17 +86,21 @@ async function markAll() {
 }
 async function open(item: InAppNotification) {
   try {
-    if (!item.readAt) await notificationsApi.markRead(item.id);
+    if (!item.readAt) {
+      await notificationsApi.markRead(item.id);
+    }
     notificationState.unreadCount = Math.max(
       0,
       notificationState.unreadCount - (item.readAt ? 0 : 1),
     );
-    if (item.applicationId)
+    if (item.applicationId) {
       await router.push({
         name: "application-detail",
         params: { id: item.applicationId },
       });
-    else await router.push({ name: "workflow-delegations" });
+    } else {
+      await router.push({ name: "workflow-delegations" });
+    }
   } catch (e) {
     await showActionFeedback(readableHttpError(e), { type: "error" });
   }

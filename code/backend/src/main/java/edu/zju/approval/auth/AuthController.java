@@ -86,8 +86,8 @@ public class AuthController {
 
     @PostMapping("/register")
     ResponseEntity<AuthResponse> register(@Valid @RequestBody RegistrationRequest request) {
-        long id=userIdentityService.register(request);
-        var profile=userQueryService.findProfileById(id).orElseThrow();
+        long id = userIdentityService.register(request);
+        var profile = userQueryService.findProfileById(id).orElseThrow();
         return ResponseEntity.status(201).body(toResponse(profile, Set.of()));
     }
 
@@ -138,10 +138,13 @@ public class AuthController {
 
     @PatchMapping("/me")
     ResponseEntity<?> updateMe(@RequestBody UpdateProfileRequest request) {
-        var currentUser=CurrentUser.get();
-        if(currentUser.isEmpty()) return authenticationRequired();
+        var currentUser = CurrentUser.get();
+        if (currentUser.isEmpty()) {
+            return authenticationRequired();
+        }
         userIdentityService.updateProfile(currentUser.orElseThrow().userId(), request);
-        var profile=userQueryService.findProfileById(currentUser.orElseThrow().userId()).orElseThrow();
+        var profile = userQueryService.findProfileById(
+                currentUser.orElseThrow().userId()).orElseThrow();
         return ResponseEntity.ok(toResponse(profile, currentUser.orElseThrow().roleKeys()));
     }
 
@@ -163,9 +166,9 @@ public class AuthController {
     }
 
     private AuthResponse toResponse(UserProfile profile, java.util.Set<String> roleKeys) {
-        var membership=membershipRequestMapper.findLatestDepartmentJoinByUserId(profile.id())
-                .map(m -> new MembershipRequestResponse(m.id(),m.requestType(),m.status(),
-                        new DepartmentOption(m.requestedDepartmentId(),m.requestedDepartmentCode(),m.requestedDepartmentName())))
+        var membership = membershipRequestMapper.findLatestDepartmentJoinByUserId(profile.id())
+                .map(m -> new MembershipRequestResponse(m.id(), m.requestType(), m.status(),
+                        new DepartmentOption(m.requestedDepartmentId(), m.requestedDepartmentCode(), m.requestedDepartmentName())))
                 .orElse(null);
         long avatarVersion = userAvatarService.version(profile.id());
         return new AuthResponse(

@@ -27,12 +27,16 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionTemplate;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 @Service
 @ConditionalOnExpression(
   "${app.persistence.enabled:true} and ${app.ocr.enabled:true}"
 )
 public class ReceiptOcrService {
+
+  private static final Logger log = LoggerFactory.getLogger(ReceiptOcrService.class);
 
   private static final Pattern RECEIPT_NUMBER = Pattern.compile(
     "(?i)(?:发票号码|票据号码|invoice\\s*(?:no|number)?)[：:#\\s]*([A-Z0-9-]{6,32})"
@@ -328,7 +332,9 @@ public class ReceiptOcrService {
               .forEach(p -> {
                 try {
                   Files.deleteIfExists(p);
-                } catch (Exception ignored) {}
+                } catch (java.io.IOException exception) {
+                  log.debug("Unable to remove temporary OCR file {}", p, exception);
+                }
               });
           }
         }

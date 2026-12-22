@@ -20,6 +20,7 @@ import edu.zju.approval.workflow.write.WorkflowWriteMapper;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Component;
+import org.springframework.context.annotation.Profile;
 
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
@@ -30,6 +31,7 @@ import java.util.HexFormat;
 import java.util.List;
 
 @Component
+@Profile("acceptance")
 @ConditionalOnProperty(name = "app.acceptance-seed.enabled", havingValue = "true")
 final class AcceptanceWorkflowEvidenceSeeder {
     private static final String IDEMPOTENCY_OPERATION = "ACCEPTANCE_EVIDENCE";

@@ -248,9 +248,12 @@ public class WorkflowTaskActionService {
     }
 
     private static ApplicationType parseType(String value) {
-        if (value == null || value.isBlank()) return null;
-        try { return ApplicationType.valueOf(value.trim().toUpperCase(java.util.Locale.ROOT)); }
-        catch (IllegalArgumentException exception) {
+        if (value == null || value.isBlank()) {
+            return null;
+        }
+        try {
+            return ApplicationType.valueOf(value.trim().toUpperCase(java.util.Locale.ROOT));
+        } catch (IllegalArgumentException exception) {
             throw failure(Reason.INVALID_QUERY, "application type is invalid");
         }
     }
@@ -269,9 +272,13 @@ public class WorkflowTaskActionService {
     }
 
     private static String keyword(String value, String label) {
-        if (value == null || value.isBlank()) return null;
+        if (value == null || value.isBlank()) {
+            return null;
+        }
         String normalized = value.trim();
-        if (normalized.length() > 200) throw failure(Reason.INVALID_QUERY, label + " keyword is too long");
+        if (normalized.length() > 200) {
+            throw failure(Reason.INVALID_QUERY, label + " keyword is too long");
+        }
         return normalized;
     }
 

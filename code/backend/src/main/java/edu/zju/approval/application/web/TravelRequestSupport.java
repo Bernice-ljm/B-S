@@ -69,7 +69,9 @@ final class TravelRequestSupport {
                 request.transportMode(), transportNote, List.copyOf(companions), attachmentIds);
     }
 
-    private static String trim(String value) { return value.trim(); }
+    private static String trim(String value) {
+        return value.trim();
+    }
     private static String trimToNull(String value) {
         return value == null || value.isBlank() ? null : value.trim();
     }

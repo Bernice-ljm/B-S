@@ -53,8 +53,12 @@ async function load(): Promise<void> {
   busy.value = true;
   try {
     const params: Record<string, unknown> = { ...query };
-    if (!query.status) delete params.status;
-    if (!query.keyword.trim()) delete params.keyword;
+    if (!query.status) {
+      delete params.status;
+    }
+    if (!query.keyword.trim()) {
+      delete params.keyword;
+    }
     const result = await listDepartments(params);
     items.value = result.items;
     total.value = result.total;
@@ -107,8 +111,11 @@ async function save(): Promise<void> {
       reason: form.reason.trim(),
       idempotencyKey: crypto.randomUUID(),
     };
-    if (editingId.value == null) await createDepartment(body);
-    else await updateDepartment(editingId.value, body);
+    if (editingId.value == null) {
+      await createDepartment(body);
+    } else {
+      await updateDepartment(editingId.value, body);
+    }
     await showActionFeedback(
       editingId.value == null ? "部门已创建。" : "部门已更新。",
     );

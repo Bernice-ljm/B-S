@@ -489,8 +489,11 @@ public class ApplicationLifecycleService {
     }
 
     private String writeResult(WithdrawApplicationResult result) {
-        try { return resultMapper.writeValueAsString(result); }
-        catch (Exception ex) { throw failure(Reason.PERSISTENCE_CONFLICT, "withdrawal result cannot be serialized"); }
+        try {
+            return resultMapper.writeValueAsString(result);
+        } catch (Exception ex) {
+            throw failure(Reason.PERSISTENCE_CONFLICT, "withdrawal result cannot be serialized");
+        }
     }
 
     private static String withdrawalHash(long applicationId, int version) {
@@ -498,7 +501,9 @@ public class ApplicationLifecycleService {
         try {
             return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256")
                     .digest(canonical.getBytes(StandardCharsets.UTF_8)));
-        } catch (Exception ex) { throw new IllegalStateException("SHA-256 is unavailable", ex); }
+        } catch (Exception ex) {
+            throw new IllegalStateException("SHA-256 is unavailable", ex);
+        }
     }
 
     private static CreatedApplication created(LockedApplication source, int rowVersion, Long totalAmountMinor) {
@@ -513,9 +518,17 @@ public class ApplicationLifecycleService {
     private static String applicationNo() {
         return "A" + UUID.randomUUID().toString().replace("-", "").substring(0, 30);
     }
-    private static boolean blank(String value) { return value == null || value.isBlank(); }
-    private static String trimToNull(String value) { return blank(value) ? null : value.trim(); }
-    private static void invalid(String message) { throw failure(Reason.INVALID_REQUEST, message); }
+    private static boolean blank(String value) {
+        return value == null || value.isBlank();
+    }
+
+    private static String trimToNull(String value) {
+        return blank(value) ? null : value.trim();
+    }
+
+    private static void invalid(String message) {
+        throw failure(Reason.INVALID_REQUEST, message);
+    }
     private static void requireOne(int affected, String operation) {
         if (affected != 1) throw failure(Reason.PERSISTENCE_CONFLICT,
                 operation + " affected " + affected + " rows");

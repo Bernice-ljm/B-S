@@ -17,7 +17,9 @@ import org.springframework.web.bind.annotation.RestController;
 public class NotificationController {
     private final NotificationService service;
 
-    public NotificationController(NotificationService service) { this.service = service; }
+    public NotificationController(NotificationService service) {
+        this.service = service;
+    }
 
     @GetMapping
     public NotificationPage list(@RequestParam(required = false) Boolean unread,
@@ -28,16 +30,22 @@ public class NotificationController {
     }
 
     @GetMapping("/unread-count")
-    public UnreadCount unreadCount() { return new UnreadCount(service.unreadCount(CurrentUser.get().orElseThrow())); }
+    public UnreadCount unreadCount() {
+        return new UnreadCount(service.unreadCount(CurrentUser.get().orElseThrow()));
+    }
 
     @PostMapping("/{notificationId}/read")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void markRead(@PathVariable long notificationId) {
-        if (!service.markRead(CurrentUser.get().orElseThrow(), notificationId)) throw NotificationException.notFound();
+        if (!service.markRead(CurrentUser.get().orElseThrow(), notificationId)) {
+            throw NotificationException.notFound();
+        }
     }
 
     @PostMapping("/read-all")
-    public ReadAllResult markAllRead() { return new ReadAllResult(service.markAllRead(CurrentUser.get().orElseThrow())); }
+    public ReadAllResult markAllRead() {
+        return new ReadAllResult(service.markAllRead(CurrentUser.get().orElseThrow()));
+    }
 
     public record UnreadCount(long count) { }
     public record ReadAllResult(int updated) { }

@@ -10,8 +10,13 @@ import org.springframework.web.bind.annotation.RestController;
 @ConditionalOnProperty(name = "app.persistence.enabled", havingValue = "true", matchIfMissing = true)
 public class AdminAttachmentController {
     private final AttachmentService service;
-    public AdminAttachmentController(AttachmentService service) { this.service = service; }
+    public AdminAttachmentController(AttachmentService service) {
+        this.service = service;
+    }
+
     @PostMapping("/cleanup")
-    public CleanupResult cleanup() { return new CleanupResult(service.cleanupUnbound()); }
+    public CleanupResult cleanup() {
+        return new CleanupResult(service.cleanupUnbound());
+    }
     public record CleanupResult(int deletedUnboundAttachments) { }
 }

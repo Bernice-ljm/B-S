@@ -63,7 +63,8 @@ public class AccountStatusFilter extends OncePerRequestFilter {
     }
 
     private static boolean pendingAllowed(HttpServletRequest request) {
-        String path=request.getRequestURI(); String method=request.getMethod();
+        String path = request.getRequestURI();
+        String method = request.getMethod();
         return ("GET".equals(method) && ("/api/auth/csrf".equals(path) || "/api/auth/me".equals(path)
                 || "/api/auth/registration-options".equals(path)))
                 || ("PATCH".equals(method) && "/api/auth/me".equals(path))

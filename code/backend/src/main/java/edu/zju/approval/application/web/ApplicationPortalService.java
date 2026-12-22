@@ -335,10 +335,21 @@ public class ApplicationPortalService {
         }
         return actor.departmentId();
     }
-    private static String applicationNo() { return "A" + UUID.randomUUID().toString().replace("-", "").substring(0, 30); }
-    private static boolean blank(String value) { return value == null || value.isBlank(); }
-    private static String trimToNull(String value) { return blank(value) ? null : value.trim(); }
-    private static void invalid(String message) { throw new ApplicationPortalException(ApplicationPortalException.Reason.INVALID_REQUEST, message); }
+    private static String applicationNo() {
+        return "A" + UUID.randomUUID().toString().replace("-", "").substring(0, 30);
+    }
+
+    private static boolean blank(String value) {
+        return value == null || value.isBlank();
+    }
+
+    private static String trimToNull(String value) {
+        return blank(value) ? null : value.trim();
+    }
+
+    private static void invalid(String message) {
+        throw new ApplicationPortalException(ApplicationPortalException.Reason.INVALID_REQUEST, message);
+    }
     private static ApplicationStatus parseStatus(String value, boolean terminalOnly) {
         if (blank(value)) return null;
         try {
@@ -355,8 +366,12 @@ public class ApplicationPortalService {
     }
     private static ApplicationType parseType(String value) {
         if (blank(value)) return null;
-        try { return ApplicationType.valueOf(value.trim().toUpperCase(java.util.Locale.ROOT)); }
-        catch (IllegalArgumentException ex) { invalid("application type is invalid"); return null; }
+        try {
+            return ApplicationType.valueOf(value.trim().toUpperCase(java.util.Locale.ROOT));
+        } catch (IllegalArgumentException ex) {
+            invalid("application type is invalid");
+            return null;
+        }
     }
     private static String queryKeyword(String value) {
         String keyword = trimToNull(value);

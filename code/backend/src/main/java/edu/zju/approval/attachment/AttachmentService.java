@@ -52,10 +52,14 @@ public class AttachmentService {
     public AttachmentView upload(AuthenticatedUser actor, MultipartFile file) {
         requireActor(actor);
         LocalAttachmentStorage.StoredFile stored;
-        try { stored = storage.store(file); }
-        catch (AttachmentException ex) { throw ex; }
-        catch (IOException ex) { throw failure(AttachmentException.Reason.STORAGE_UNAVAILABLE,
-                "attachment storage is unavailable"); }
+        try {
+            stored = storage.store(file);
+        } catch (AttachmentException ex) {
+            throw ex;
+        } catch (IOException ex) {
+            throw failure(AttachmentException.Reason.STORAGE_UNAVAILABLE,
+                    "attachment storage is unavailable");
+        }
         try {
             var row = new AttachmentRow(actor.userId(), stored.storageKey(), stored.originalName(),
                     stored.mimeType(), stored.sizeBytes(), stored.sha256());
@@ -209,9 +213,14 @@ public class AttachmentService {
         List<AttachmentCopySource> sources = mapper.findCopySources(sourceApplicationId);
         var limits = settings();
         long totalBytes;
-        try { totalBytes = sources.stream().mapToLong(AttachmentCopySource::sizeBytes).reduce(0, Math::addExact); }
-        catch (ArithmeticException ex) { throw failure(AttachmentException.Reason.LIMIT_EXCEEDED,
-                "copied attachment total exceeds the configured limit"); }
+        try {
+            totalBytes = sources.stream()
+                    .mapToLong(AttachmentCopySource::sizeBytes)
+                    .reduce(0, Math::addExact);
+        } catch (ArithmeticException ex) {
+            throw failure(AttachmentException.Reason.LIMIT_EXCEEDED,
+                    "copied attachment total exceeds the configured limit");
+        }
         if (sources.size() > limits.maxAttachmentsPerApplication()
                 || totalBytes > limits.maxAttachmentTotalBytes()) {
             throw failure(AttachmentException.Reason.LIMIT_EXCEEDED,
@@ -226,9 +235,12 @@ public class AttachmentService {
         }
         for (AttachmentCopySource source : sources) {
             String copiedKey;
-            try { copiedKey = storage.copy(source.storageKey(), source.sizeBytes(), source.sha256()); }
-            catch (IOException ex) { throw failure(AttachmentException.Reason.STORAGE_UNAVAILABLE,
-                    "source attachment could not be copied"); }
+            try {
+                copiedKey = storage.copy(source.storageKey(), source.sizeBytes(), source.sha256());
+            } catch (IOException ex) {
+                throw failure(AttachmentException.Reason.STORAGE_UNAVAILABLE,
+                        "source attachment could not be copied");
+            }
             try {
                 var copy = new AttachmentRow(targetUploaderId, copiedKey, source.originalName(), source.mimeType(),
                         source.sizeBytes(), source.sha256());
@@ -328,7 +340,10 @@ public class AttachmentService {
             known.addAll(pendingFileDeletion);
             for (String key : storage.findGeneratedBefore(java.time.Instant.now().minus(java.time.Duration.ofDays(7)),
                     cleanupLimit)) {
-                if (!known.contains(key)) { storage.deleteGenerated(key); removed++; }
+                if (!known.contains(key)) {
+                    storage.deleteGenerated(key);
+                    removed++;
+                }
             }
         } catch (IOException ex) {
             log.error("Unable to inspect orphan attachment files", ex);
@@ -346,8 +361,10 @@ public class AttachmentService {
         }
     }
     private static void requireActor(AuthenticatedUser actor) {
-        if (actor == null) throw failure(AttachmentException.Reason.ACCESS_DENIED,
-                "authentication is required");
+        if (actor == null) {
+            throw failure(AttachmentException.Reason.ACCESS_DENIED,
+                    "authentication is required");
+        }
     }
     private void requireWithinApplicationLimits(long applicationId, long additionalBytes) {
         var limits = settings();
@@ -356,9 +373,12 @@ public class AttachmentService {
                     "application attachment count exceeds the configured limit");
         }
         long total;
-        try { total = Math.addExact(mapper.sumApplicationAttachmentBytes(applicationId), additionalBytes); }
-        catch (ArithmeticException ex) { throw failure(AttachmentException.Reason.LIMIT_EXCEEDED,
-                "application attachment total exceeds the configured limit"); }
+        try {
+            total = Math.addExact(mapper.sumApplicationAttachmentBytes(applicationId), additionalBytes);
+        } catch (ArithmeticException ex) {
+            throw failure(AttachmentException.Reason.LIMIT_EXCEEDED,
+                    "application attachment total exceeds the configured limit");
+        }
         if (total > limits.maxAttachmentTotalBytes()) {
             throw failure(AttachmentException.Reason.LIMIT_EXCEEDED,
                     "application attachment total exceeds the configured limit");
@@ -387,16 +407,27 @@ public class AttachmentService {
             return;
         }
         TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
-            @Override public void afterCommit() { deleteQuietly(key); }
+            @Override
+            public void afterCommit() {
+                deleteQuietly(key);
+            }
         });
     }
+
     private void deleteQuietly(String key) {
-        try { storage.deleteGenerated(key); }
-        catch (IOException ex) { log.error("Unable to remove generated attachment file {}", key, ex); }
+        try {
+            storage.deleteGenerated(key);
+        } catch (IOException ex) {
+            log.error("Unable to remove generated attachment file {}", key, ex);
+        }
     }
+
     private static String sha256(byte[] bytes) {
-        try { return java.util.HexFormat.of().formatHex(java.security.MessageDigest.getInstance("SHA-256").digest(bytes)); }
-        catch (java.security.NoSuchAlgorithmException ex) { throw new IllegalStateException(ex); }
+        try {
+            return java.util.HexFormat.of().formatHex(java.security.MessageDigest.getInstance("SHA-256").digest(bytes));
+        } catch (java.security.NoSuchAlgorithmException ex) {
+            throw new IllegalStateException(ex);
+        }
     }
     private static AttachmentException failure(AttachmentException.Reason reason, String message) {
         return new AttachmentException(reason, message);

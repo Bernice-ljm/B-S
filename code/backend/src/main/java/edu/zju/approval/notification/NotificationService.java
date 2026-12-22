@@ -13,23 +13,37 @@ import java.util.ArrayList;
 public class NotificationService {
     private final JdbcTemplate jdbc;
 
-    public NotificationService(JdbcTemplate jdbc) { this.jdbc = jdbc; }
+    public NotificationService(JdbcTemplate jdbc) {
+        this.jdbc = jdbc;
+    }
 
     @Transactional(readOnly = true)
     public NotificationPage list(AuthenticatedUser actor, Boolean unread, String type, int page, int size) {
         requireActor(actor);
-        if (page < 0 || size < 1 || size > 100) throw NotificationException.invalid("notification page is invalid");
+        if (page < 0 || size < 1 || size > 100) {
+            throw NotificationException.invalid("notification page is invalid");
+        }
         NotificationType parsed = null;
         if (type != null && !type.isBlank()) {
-            try { parsed = NotificationType.valueOf(type); }
-            catch (IllegalArgumentException ex) { throw NotificationException.invalid("notification type is invalid"); }
+            try {
+                parsed = NotificationType.valueOf(type);
+            } catch (IllegalArgumentException ex) {
+                throw NotificationException.invalid("notification type is invalid");
+            }
         }
         var where = new StringBuilder(" WHERE n.recipient_id=?");
-        var args = new ArrayList<Object>(); args.add(actor.userId());
-        if (unread != null) { where.append(unread ? " AND n.read_at IS NULL" : " AND n.read_at IS NOT NULL"); }
-        if (parsed != null) { where.append(" AND n.notification_type=?"); args.add(parsed.name()); }
+        var args = new ArrayList<Object>();
+        args.add(actor.userId());
+        if (unread != null) {
+            where.append(unread ? " AND n.read_at IS NULL" : " AND n.read_at IS NOT NULL");
+        }
+        if (parsed != null) {
+            where.append(" AND n.notification_type=?");
+            args.add(parsed.name());
+        }
         long total = jdbc.queryForObject("SELECT COUNT(*) FROM notifications n" + where, Long.class, args.toArray());
-        args.add(size); args.add(Math.multiplyExact((long) page, size));
+        args.add(size);
+        args.add(Math.multiplyExact((long) page, size));
         var items = jdbc.query("SELECT n.id,n.notification_type,n.application_id,n.delegation_id,a.application_no,a.title,"
                         + "n.created_at,n.read_at FROM notifications n LEFT JOIN applications a ON a.id=n.application_id"
                         + where + " ORDER BY n.created_at DESC,n.id DESC LIMIT ? OFFSET ?",
@@ -68,7 +82,9 @@ public class NotificationService {
     }
 
     private static void requireActor(AuthenticatedUser actor) {
-        if (actor == null || actor.userId() <= 0) throw new IllegalArgumentException("authenticated user is required");
+        if (actor == null || actor.userId() <= 0) {
+            throw new IllegalArgumentException("authenticated user is required");
+        }
     }
 
     private static Long nullableLong(java.sql.ResultSet rs, String column) throws java.sql.SQLException {

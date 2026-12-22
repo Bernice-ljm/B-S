@@ -115,8 +115,12 @@ async function loadList() {
       page: query.page,
       size: query.size,
     };
-    if (query.status) params.status = query.status;
-    if (query.keyword.trim()) params.keyword = query.keyword.trim();
+    if (query.status) {
+      params.status = query.status;
+    }
+    if (query.keyword.trim()) {
+      params.keyword = query.keyword.trim();
+    }
     const result = await listWorkflowTemplates(params);
     items.value = result.items;
     total.value = result.total;
@@ -149,16 +153,20 @@ function payload(): WorkflowTemplateDraft {
   };
 }
 function validateForm() {
-  if (!form.name.trim()) throw new Error("请填写模板名称");
+  if (!form.name.trim()) {
+    throw new Error("请填写模板名称");
+  }
   if (
     form.departmentScope === "SELECTED_DEPARTMENTS" &&
     !form.departmentIds.length
-  )
+  ) {
     throw new Error("请选择至少一个适用部门");
+  }
   if (
     form.fields.some((field) => !field.fieldKey.trim() || !field.label.trim())
-  )
+  ) {
     throw new Error("字段 key 和显示名称不能为空");
+  }
   if (
     form.nodes.some(
       (node) =>
@@ -170,10 +178,14 @@ function validateForm() {
         (node.approvalMode === "SINGLE" && node.ruleType === "DIRECT_USERS") ||
         (node.approvalMode !== "SINGLE" && node.ruleType !== "DIRECT_USERS"),
     )
-  )
+  ) {
     throw new Error("请补全节点名称和审批人配置；会签/或签至少选择两名审批人");
-  for (const node of form.nodes)
-    if (node.conditionRule.trim()) JSON.parse(node.conditionRule);
+  }
+  for (const node of form.nodes) {
+    if (node.conditionRule.trim()) {
+      JSON.parse(node.conditionRule);
+    }
+  }
 }
 async function save() {
   try {

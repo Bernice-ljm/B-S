@@ -146,16 +146,18 @@ public class SystemConfigurationService {
     }
 
     private Settings read(String value) {
-        try { return json.readValue(value, Settings.class); }
-        catch (JsonProcessingException ex) {
+        try {
+            return json.readValue(value, Settings.class);
+        } catch (JsonProcessingException ex) {
             throw new AdminManagementException(PERSISTENCE_CONFLICT,
                     "Saved configuration result is invalid");
         }
     }
 
     private String write(Settings value) {
-        try { return json.writeValueAsString(value); }
-        catch (JsonProcessingException ex) {
+        try {
+            return json.writeValueAsString(value);
+        } catch (JsonProcessingException ex) {
             throw new AdminManagementException(PERSISTENCE_CONFLICT,
                     "System configuration could not be serialized");
         }
@@ -163,7 +165,9 @@ public class SystemConfigurationService {
 
     private static String required(String value, int max, String message) {
         String normalized = value == null ? "" : value.trim();
-        if (normalized.isEmpty() || normalized.length() > max) throw invalid(message);
+        if (normalized.isEmpty() || normalized.length() > max) {
+            throw invalid(message);
+        }
         return normalized;
     }
 
@@ -171,7 +175,9 @@ public class SystemConfigurationService {
         try {
             return java.util.HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256")
                     .digest(value.getBytes(StandardCharsets.UTF_8)));
-        } catch (java.security.NoSuchAlgorithmException ex) { throw new IllegalStateException(ex); }
+        } catch (java.security.NoSuchAlgorithmException ex) {
+            throw new IllegalStateException(ex);
+        }
     }
 
     private static AdminManagementException invalid(String message) {
