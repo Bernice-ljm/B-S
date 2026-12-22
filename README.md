@@ -38,8 +38,6 @@
 
 详细证据见：
 
-- [`docs/6A-9C-7-full-playwright-suite-acceptance.md`](docs/6A-9C-7-full-playwright-suite-acceptance.md)
-- [`docs/6A-9C-8B-docker-build-boundary-remediation-and-acceptance.md`](docs/6A-9C-8B-docker-build-boundary-remediation-and-acceptance.md)
 - [`docs/final-delivery/test-and-acceptance-evidence.md`](docs/final-delivery/test-and-acceptance-evidence.md)
 
 ## 目录
@@ -49,7 +47,6 @@
 - `code/docker-compose.yml`：基础 Compose 配置
 - `code/docker-compose.acceptance.yml`：隔离 HTTP 验收覆盖；MySQL 使用 tmpfs，不作为持久部署依据
 - `docs/final-delivery`：课程交付说明、手册、证据和答辩材料
-- `docs/work`：本地验收原始记录，不属于默认公开提交范围
 
 ## 提交范围
 

@@ -57,10 +57,10 @@ export MYSQL_PASSWORD="$(python3 -c 'import secrets; print(secrets.token_hex(24)
 export MYSQL_MIGRATION_PASSWORD="$(python3 -c 'import secrets; print(secrets.token_hex(24))')"
 ```
 
-为演示账号设置一个统一的临时登录密码。该密码同时适用于最高级审批账号 `root.approver`、总系统管理员 `admin.demo` 和第 3 节列出的四个业务账号。输入时屏幕不会显示字符，密码必须至少 12 位：
+为演示账号设置一个统一的临时登录密码。该密码同时适用于最高级审批账号 `root.approver`、总系统管理员 `admin.demo` 和第 3 节列出的四个业务账号。输入时屏幕不会显示字符；系统密码规则要求至少 8 位：
 
 ```bash
-read -rsp "请输入至少 12 位的演示登录密码: " ACCEPTANCE_USER_PASSWORD
+read -rsp "请输入至少 8 位的演示登录密码: " ACCEPTANCE_USER_PASSWORD
 echo
 export ACCEPTANCE_USER_PASSWORD
 ```

@@ -2,23 +2,23 @@
 
 ## 1. 证据口径
 
-本文按证据层级汇总当前有效结果。最新动态依据为 6A-9C-5、6、7 和 8B；较早的 5C、6A-1/2/5/6 阶段结果仍作为实现演进证据，不再作为当前最终数字。
+本文按证据层级汇总当前有效结果。课程交付包不保留重复的阶段审查报告；本文只保留当前代码回归、现存测试和可说明的历史隔离验收结果。
 
-历史结论只适用于各报告记录的代码输入。当前本地 `master` HEAD 为 `260d4d0dbf192eb0dce5bd6dd67e06033c6028ea`；V12、最新前端视觉调整和本次文档修订不能由较早的验收自动覆盖。
+历史结论只适用于各报告记录的代码输入。当前 Git 已有提交为 `0955e28`，并存在尚未提交的重构与文档修改；V12、后续前后端调整和本次文档修订不能由较早的验收自动覆盖。
 
 ## 2. 最终证据矩阵
 
 | 验证项 | 阶段与依据 | 环境/对象 | 结果 | 限制 |
 | --- | --- | --- | --- | --- |
-| 完整 Playwright | 6A-9C-7、8B | 8 specs / 24 tests | 24/24 passed、0 failed、0 skipped、0 flaky/retry | 16 真实环境、6 DB-independent、2 Mock API UI |
-| 部门统计 | 6A-9C-5 | 真实 MySQL/HTTP/Chrome | 原专项 4/4 PASS，重启后统计保持 | 不扩展为所有统计查询的性能证明 |
-| 流程可视化 | 6A-9C-6 | 真实专项 1/1；Mock UI 2/2 | `PASS_WITH_LIMITATIONS` | 冲突、下移边界和部分摘要仅 Mock UI |
-| Docker 构建边界 | 6A-9C-8B | 原始 backend context、无缓存构建 | 当时 context V9=0、JAR 仅 V1–V8、负向门禁失败关闭 | 当前门禁已扩展到 V10–V12，需按新集合重跑 |
-| Flyway | 6A-9C-8B | 全新 MySQL 8.4.13 | V1–V8 全成功，version=8，V9=0 | 未执行 V9；历史业务库未迁移 |
-| 认证与安全 | 6A-9C-7 | 真实 HTTP/Chrome/MySQL | Session、CSRF、撤权失效、资源隔离通过 | 可信 TLS Secure Cookie 未验证 |
-| 持久化 | 6A-9C-7、8B | 应用及 MySQL 分别重启 | 数据库摘要和附件 SHA-256 diff 均为 0 | 不等同生产备份/RPO/RTO |
-| 历史后端回归 | 6A-1A/1B、5A | 真实 MySQL与定向回归 | 220/220、229/229及阻断项回归均通过 | 不冒充 9C-7 同时点的全量后端重跑 |
-| 当前代码回归 | 当前 HEAD 与前端工作树 | Maven、TypeScript、Vite | 后端 366 tests、0 failure、0 error、112 skipped；前端 typecheck/build 通过 | skipped 不视为通过；不替代真实环境专项 |
+| 完整 Playwright | 历史隔离验收记录 | 8 specs / 24 tests | 24/24 passed、0 failed、0 skipped、0 flaky/retry | 16 真实环境、6 DB-independent、2 Mock API UI |
+| 部门统计 | 历史专项验收记录 | 真实 MySQL/HTTP/Chrome | 原专项 4/4 PASS，重启后统计保持 | 不扩展为所有统计查询的性能证明 |
+| 流程可视化 | 历史专项验收记录 | 真实专项 1/1；Mock UI 2/2 | `PASS_WITH_LIMITATIONS` | 冲突、下移边界和部分摘要仅 Mock UI |
+| Docker 构建边界 | 历史隔离构建记录 | 原始 backend context、无缓存构建 | 当时 context V9=0、JAR 仅 V1–V8、负向门禁失败关闭 | 当前门禁已扩展到 V10–V12，需按新集合重跑 |
+| Flyway | 历史隔离构建记录 | 全新 MySQL 8.4.13 | V1–V8 全成功，version=8，V9=0 | 未执行 V9；历史业务库未迁移 |
+| 认证与安全 | 历史隔离验收记录 | 真实 HTTP/Chrome/MySQL | Session、CSRF、撤权失效、资源隔离通过 | 可信 TLS Secure Cookie 未验证 |
+| 持久化 | 历史隔离验收记录 | 应用及 MySQL 分别重启 | 数据库摘要和附件 SHA-256 diff 均为 0 | 不等同生产备份/RPO/RTO |
+| 历史后端回归 | 历史真实 MySQL 定向回归 | 真实 MySQL与定向回归 | 220/220、229/229及阻断项回归均通过 | 不冒充为当前工作树的全量后端重跑 |
+| 当前代码回归 | 当前工作树 | Maven、TypeScript、Vite | 后端 373 tests、0 failure、0 error、115 skipped；前端 typecheck/build 通过 | skipped 不视为通过；不替代真实环境专项 |
 
 ## 3. 核心行为的测试依据
 
@@ -69,19 +69,12 @@
 
 ## 5. Playwright 包装器异常
 
-6A-9C-7/8B 的测试完成后，Windows PowerShell 把 Node 的 `NO_COLOR`/`FORCE_COLOR` 警告转换为 `NativeCommandError`，外层返回 1，包装脚本未写自定义 native exit-code 文件。Playwright JSON、HTML、`.last-run.json` 和 24 个 trace 均已完整生成并一致报告 24 项通过。该异常属于证据包装问题，不是测试失败；正式运行没有为了得到绿色结果而重跑。
+历史 Playwright 验收完成后，Windows PowerShell 把 Node 的 `NO_COLOR`/`FORCE_COLOR` 警告转换为 `NativeCommandError`，外层返回 1，包装脚本未写自定义 native exit-code 文件。当时的 Playwright JSON、HTML、`.last-run.json` 和 trace 记录一致报告测试通过。该异常属于证据包装问题，不是测试失败。原始阶段记录不纳入本次交付包。
 
 ## 6. 证据来源
 
-- `docs/5C-2D-6-final-remediation-and-delivery-report.md`
-- `docs/5C-2D-6-final-limitation-register.md`
-- `docs/5C-2D-5-system-acceptance-and-deployment-readiness.md`
-- `docs/5C-2D-4-frontend-backend-integration-and-e2e-acceptance.md`
-- `docs/5C-2D-3C-approval-transaction-and-progression.md`
-- `docs/5C-2D-7-github-release-audit.md`
-- `docs/6A-9C-5-department-statistics-real-acceptance.md`
-- `docs/6A-9C-6-workflow-visualization-real-acceptance.md`
-- `docs/6A-9C-7-full-playwright-suite-acceptance.md`
-- `docs/6A-9C-8B-docker-build-boundary-remediation-and-acceptance.md`
+- 现存后端单元测试、集成测试与 `code/frontend/e2e/` 下的 Playwright 用例；
+- 当前工作树的 Maven、TypeScript 和 Vite 回归结果；
+- 本目录中的限制说明、运行手册与代码实现映射。
 
-以上报告记录不同阶段。当前测试数字以 6A-9C-7 和 8B 为准；单项功能状态仍保留其专项报告的限制。
+被移出交付包的阶段报告不再作为本文的可跳转证据。历史结论仅作谨慎背景说明，不覆盖当前工作树或未重跑的环境专项。
