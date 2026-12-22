@@ -7,7 +7,7 @@ const router = createRouter({
   routes: [
     {
       path: "/",
-      redirect: "/applications",
+      redirect: "/dashboard",
     },
     {
       path: "/login",
@@ -20,6 +20,11 @@ const router = createRouter({
       name: "register",
       component: () => import("@/views/RegisterView.vue"),
       meta: { public: true },
+    },
+    {
+      path: "/dashboard",
+      name: "dashboard",
+      component: () => import("@/views/DashboardView.vue"),
     },
     {
       path: "/profile",
@@ -150,22 +155,22 @@ router.beforeEach(async (to) => {
   )
     return { name: "profile" };
   if (to.meta.admin && !authState.user?.roleKeys.includes("SYSTEM_ADMIN"))
-    return { name: "applications" };
+    return { name: "dashboard" };
   if (
     to.meta.identityReviewer &&
     !authState.user?.roleKeys.some((role) =>
       ["ROOT_ADMIN", "SYSTEM_ADMIN", "DEPARTMENT_ADMIN"].includes(role),
     )
   )
-    return { name: "applications" };
+    return { name: "dashboard" };
   if (
     to.meta.departmentManager &&
     !authState.user?.roleKeys.includes("DEPARTMENT_MANAGER")
   )
-    return { name: "applications" };
+    return { name: "dashboard" };
   if ((to.name === "login" || to.name === "register") && authState.user)
     return {
-      name: authState.user.status === "ACTIVE" ? "applications" : "profile",
+      name: authState.user.status === "ACTIVE" ? "dashboard" : "profile",
     };
   return true;
 });

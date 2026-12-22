@@ -308,7 +308,7 @@ onMounted(load);
         </div>
       </div>
       <div class="detail-grid">
-        <el-card
+        <el-card class="detail-main-card"
           ><template #header>申请信息</template>
           <el-descriptions :column="2" border>
             <el-descriptions-item label="类型">{{
@@ -635,25 +635,46 @@ onMounted(load);
             </div>
           </template>
         </el-card>
-        <el-card
-          ><template #header>流程进度</template>
-          <el-steps
-            direction="vertical"
-            :active="
-              nodeProgress.filter(
-                (item) =>
-                  item.status === 'APPROVED' || item.status === 'SKIPPED',
-              ).length
-            "
-          >
-            <el-step
-              v-for="item in nodeProgress"
-              :key="item.nodeId"
-              :title="`${item.nodeName} · ${modeText(item.approvalMode)}`"
-              :description="progressDescription(item.participants)"
+        <aside class="detail-side">
+          <el-card class="progress-card"
+            ><template #header>流程进度</template>
+            <el-steps
+              direction="vertical"
+              :active="
+                nodeProgress.filter(
+                  (item) =>
+                    item.status === 'APPROVED' || item.status === 'SKIPPED',
+                ).length
+              "
+            >
+              <el-step
+                v-for="item in nodeProgress"
+                :key="item.nodeId"
+                :title="`${item.nodeName} · ${modeText(item.approvalMode)}`"
+                :description="progressDescription(item.participants)"
+              />
+            </el-steps>
+          </el-card>
+          <el-card v-if="activeTask" class="approval-card"
+            ><template #header>处理当前待办</template>
+            <el-input
+              v-model="comment"
+              type="textarea"
+              :rows="4"
+              maxlength="1000"
+              show-word-limit
+              placeholder="填写审批意见…"
             />
-          </el-steps>
-        </el-card>
+            <div class="actions">
+              <el-button type="danger" :loading="acting" @click="act('REJECT')"
+                >驳回</el-button
+              >
+              <el-button type="primary" :loading="acting" @click="act('APPROVE')"
+                >通过</el-button
+              >
+            </div>
+          </el-card>
+        </aside>
       </div>
       <el-card class="section-card"
         ><template #header>审批历史</template>
@@ -674,25 +695,6 @@ onMounted(load);
           ></el-table
         >
       </el-card>
-      <el-card v-if="activeTask" class="section-card"
-        ><template #header>处理当前待办</template>
-        <el-input
-          v-model="comment"
-          type="textarea"
-          :rows="3"
-          maxlength="1000"
-          show-word-limit
-          placeholder="填写审批意见"
-        />
-        <div class="actions">
-          <el-button type="danger" :loading="acting" @click="act('REJECT')"
-            >驳回</el-button
-          >
-          <el-button type="primary" :loading="acting" @click="act('APPROVE')"
-            >通过</el-button
-          >
-        </div>
-      </el-card>
     </template>
   </section>
 </template>
@@ -705,6 +707,27 @@ onMounted(load);
   flex-wrap: wrap;
   justify-content: flex-end;
 }
+.detail-side {
+  min-width: 0;
+  display: grid;
+  gap: 18px;
+  align-self: start;
+  position: sticky;
+  top: 84px;
+}
+.detail-main-card :deep(.el-card__header),
+.progress-card :deep(.el-card__header),
+.approval-card :deep(.el-card__header),
+.section-card :deep(.el-card__header) {
+  padding: 15px 18px;
+  border-bottom-color: var(--app-line);
+  font-size: 15px;
+  font-weight: 750;
+}
+.progress-card :deep(.el-step__main) { padding-bottom: 23px; }
+.progress-card :deep(.el-step__title) { color: var(--app-ink); font-size: 13px; }
+.progress-card :deep(.el-step__description) { color: var(--app-muted); font-size: 11px; line-height: 1.55; }
+.approval-card .actions { margin-top: 14px; }
 .attachment-line {
   display: flex;
   flex-direction: column;
@@ -723,5 +746,8 @@ onMounted(load);
 .receipt-warning ul {
   margin: 0;
   padding-left: 20px;
+}
+@media (max-width: 820px) {
+  .detail-side { position: static; }
 }
 </style>

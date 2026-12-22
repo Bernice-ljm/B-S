@@ -10,6 +10,7 @@ import fileClockIcon from "@iconify-icons/lucide/file-clock";
 import fileTextIcon from "@iconify-icons/lucide/file-text";
 import fingerprintIcon from "@iconify-icons/lucide/fingerprint";
 import historyIcon from "@iconify-icons/lucide/history";
+import dashboardIcon from "@iconify-icons/lucide/layout-dashboard";
 import logOutIcon from "@iconify-icons/lucide/log-out";
 import menuIcon from "@iconify-icons/lucide/menu";
 import networkIcon from "@iconify-icons/lucide/network";
@@ -52,6 +53,7 @@ const canCreateApplication = computed(
 );
 
 const pageTitles: Record<string, string> = {
+  dashboard: "工作台",
   applications: "我的申请",
   "new-application": "发起申请",
   "application-detail": "申请详情",
@@ -150,27 +152,90 @@ onUnmounted(() => {
         @click="navigationOpen = false"
       />
 
+      <header class="workspace-header">
+        <div class="header-brand-area">
+          <button
+            class="navigation-toggle"
+            type="button"
+            aria-label="打开导航"
+            @click="navigationOpen = true"
+          >
+            <Icon :icon="menuIcon" aria-hidden="true" />
+          </button>
+          <router-link class="header-brand" to="/dashboard">
+            <span class="brand-mark" aria-hidden="true">
+              <Icon :icon="checkSquareIcon" />
+            </span>
+            <strong><span>B-S</span> 企业审批平台</strong>
+          </router-link>
+        </div>
+        <div class="workspace-title">
+          <span>当前位置</span><strong>{{ currentPageTitle }}</strong>
+        </div>
+        <div class="header-actions">
+          <router-link
+            v-if="
+              canCreateApplication &&
+              !['dashboard', 'applications', 'new-application'].includes(
+                String(route.name),
+              )
+            "
+            class="header-create-link"
+            to="/applications/new"
+            aria-label="发起申请"
+            ><Icon :icon="plusIcon" aria-hidden="true" /><span
+              >发起申请</span
+            ></router-link
+          >
+          <router-link
+            class="header-icon-link"
+            to="/notifications"
+            aria-label="查看通知"
+          >
+            <el-badge
+              :value="notificationState.unreadCount"
+              :hidden="notificationState.unreadCount === 0"
+              :max="99"
+              ><Icon :icon="bellIcon" aria-hidden="true"
+            /></el-badge>
+          </router-link>
+          <router-link class="header-profile-link" to="/profile">
+            <span class="header-avatar" aria-hidden="true">{{
+              authState.user.fullName.slice(0, 1)
+            }}</span>
+            <span class="header-user-copy">
+              <strong>{{ authState.user.fullName }}</strong>
+              <small>{{
+                authState.user.department?.name ?? "待确认部门"
+              }}</small>
+            </span>
+          </router-link>
+        </div>
+      </header>
+
       <aside
         :class="['app-sidebar', { open: navigationOpen }]"
         aria-label="主导航"
       >
-        <div class="sidebar-brand">
-          <span class="brand-mark" aria-hidden="true"
-            ><Icon :icon="checkSquareIcon"
-          /></span>
-          <span><strong>企业审批</strong><small>工作台</small></span>
+        <div class="sidebar-mobile-heading">
+          <strong>功能导航</strong>
           <button
             class="sidebar-close"
             type="button"
             aria-label="关闭导航"
             @click="navigationOpen = false"
           >
-            <Icon :icon="xIcon" />
+            <Icon :icon="xIcon" aria-hidden="true" />
           </button>
         </div>
 
         <nav class="sidebar-nav">
           <template v-if="isActive">
+            <section class="nav-section nav-section-home" aria-label="工作台">
+              <router-link to="/dashboard"
+                ><Icon :icon="dashboardIcon" /><span>工作台</span></router-link
+              >
+            </section>
             <section
               v-if="canUseDailyWorkflow"
               class="nav-section"
@@ -307,49 +372,6 @@ onUnmounted(() => {
       </aside>
 
       <div class="workspace-column">
-        <header class="workspace-header">
-          <button
-            class="navigation-toggle"
-            type="button"
-            aria-label="打开导航"
-            @click="navigationOpen = true"
-          >
-            <Icon :icon="menuIcon" />
-          </button>
-          <div class="workspace-title">
-            <span>当前位置</span><strong>{{ currentPageTitle }}</strong>
-          </div>
-          <div class="header-actions">
-            <router-link
-              v-if="
-                canCreateApplication &&
-                !['applications', 'new-application'].includes(
-                  String(route.name),
-                )
-              "
-              class="header-create-link"
-              to="/applications/new"
-              aria-label="发起申请"
-              ><Icon :icon="plusIcon" /><span>发起申请</span></router-link
-            >
-            <router-link
-              class="header-icon-link"
-              to="/notifications"
-              aria-label="查看通知"
-            >
-              <el-badge
-                :value="notificationState.unreadCount"
-                :hidden="notificationState.unreadCount === 0"
-                :max="99"
-                ><Icon :icon="bellIcon"
-              /></el-badge>
-            </router-link>
-            <router-link class="header-profile-link" to="/profile"
-              ><span>{{ authState.user.fullName }}</span
-              ><Icon :icon="userIcon"
-            /></router-link>
-          </div>
-        </header>
         <main id="main-content" class="app-main" tabindex="-1">
           <RouterView />
         </main>

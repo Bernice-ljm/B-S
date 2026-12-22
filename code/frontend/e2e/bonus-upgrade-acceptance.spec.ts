@@ -524,7 +524,7 @@ test('workflow visualization loads from the real backend in Chrome', async ({ br
   const keyword = admin.locator('.template-list input').last()
   await keyword.fill('ACCEPTANCE_MULTI_ALL')
   await keyword.press('Enter')
-  await admin.locator('.template-list .el-table__row').first().click()
+  await admin.locator('.template-list .template-item').first().click()
   await expect(admin.locator('.editor-heading')).toContainText('ACCEPTANCE_MULTI_ALL')
   await expect(admin.getByTestId('workflow-flow-preview').first()).toBeVisible()
   await expect(admin.locator('.flow-node').first()).toBeVisible()

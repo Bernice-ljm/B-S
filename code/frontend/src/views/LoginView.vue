@@ -29,7 +29,7 @@ async function submit() {
     await router.replace(
       authState.user?.status === "PENDING_CONFIRMATION"
         ? "/profile"
-        : String(route.query.redirect || "/applications"),
+        : String(route.query.redirect || "/dashboard"),
     );
   } catch (e) {
     await showActionFeedback(readableHttpError(e), { type: "error" });

@@ -324,29 +324,29 @@ onMounted(() => void load());
 <style scoped>
 .task-workspace {
   min-width: 0;
-  padding: 0;
+  overflow: hidden;
+  border: 1px solid var(--app-line);
+  border-radius: 8px;
+  background: #fff;
 }
 .task-workspace-heading {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 20px;
-  margin-bottom: 20px;
-  padding-bottom: 18px;
+  margin-bottom: 0;
+  padding: 0 18px;
   border-bottom: 1px solid var(--app-line);
 }
 .task-tabs {
   display: flex;
   align-items: center;
-  gap: 2px;
-  padding: 3px;
-  border-radius: 7px;
-  background: var(--app-panel-muted);
+  gap: 22px;
 }
 .task-tabs a {
-  min-width: 90px;
-  padding: 8px 14px;
-  border-radius: 5px;
+  position: relative;
+  min-width: 70px;
+  padding: 18px 4px 16px;
   color: var(--app-muted);
   font-size: 13px;
   font-weight: 700;
@@ -355,9 +355,16 @@ onMounted(() => void load());
 }
 .task-tabs a:hover { color: var(--app-ink); }
 .task-tabs a.active {
-  background: #fff;
   color: var(--app-primary-strong);
-  box-shadow: 0 1px 2px rgba(28, 48, 56, .1);
+}
+.task-tabs a.active::after {
+  position: absolute;
+  right: 4px;
+  bottom: -1px;
+  left: 4px;
+  height: 2px;
+  background: var(--app-primary);
+  content: "";
 }
 .task-total {
   display: flex;
@@ -372,10 +379,10 @@ onMounted(() => void load());
   font-size: 12px;
 }
 .task-filter-panel {
-  margin: 0 0 18px;
-  padding: 14px 0;
-  border-top: 1px solid var(--app-line);
+  margin: 0;
+  padding: 13px 18px;
   border-bottom: 1px solid var(--app-line);
+  background: #f7f9fc;
 }
 .filters {
   display: flex;
@@ -384,9 +391,13 @@ onMounted(() => void load());
   margin-bottom: 0;
 }
 .pager {
-  margin-top: 18px;
+  margin: 0;
+  padding: 16px 18px;
   justify-content: flex-end;
 }
+.task-workspace :deep(.el-alert) { margin: 16px 18px; width: auto; }
+.task-workspace :deep(.el-skeleton) { padding: 20px 18px; }
+.task-workspace :deep(.el-empty) { padding-block: 36px; }
 .task-flags {
   display: flex;
   flex-wrap: wrap;
@@ -408,7 +419,7 @@ onMounted(() => void load());
 .task-primary-cell span { color: var(--app-muted); font-size: 12px; font-variant-numeric: tabular-nums; }
 @media (max-width: 640px) {
   .task-workspace {
-    padding: 0;
+    overflow: visible;
   }
   .task-workspace-heading {
     align-items: flex-start;

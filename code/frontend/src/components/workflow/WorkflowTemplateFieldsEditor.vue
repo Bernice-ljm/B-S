@@ -1,4 +1,12 @@
 <script setup lang="ts">
+import {
+  ElAlert,
+  ElButton,
+  ElCheckbox,
+  ElInput,
+  ElOption,
+  ElSelect,
+} from "element-plus";
 import type { WorkflowTemplateField } from "@/api/admin";
 
 const fields = defineModel<WorkflowTemplateField[]>({ required: true });

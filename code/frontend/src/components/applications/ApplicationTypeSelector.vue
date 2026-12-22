@@ -1,4 +1,10 @@
 <script setup lang="ts">
+import { Icon } from "@iconify/vue";
+import briefcaseIcon from "@iconify-icons/lucide/briefcase-business";
+import planeIcon from "@iconify-icons/lucide/plane";
+import receiptIcon from "@iconify-icons/lucide/receipt-text";
+import workflowIcon from "@iconify-icons/lucide/workflow";
+
 export type ApplicationKind =
   | "procurement"
   | "travel"
@@ -7,6 +13,33 @@ export type ApplicationKind =
 
 const kind = defineModel<ApplicationKind>({ required: true });
 defineProps<{ disabled: boolean }>();
+
+const choices = [
+  {
+    value: "procurement",
+    label: "采购申请",
+    description: "物品与供应商报价",
+    icon: briefcaseIcon,
+  },
+  {
+    value: "travel",
+    label: "差旅申请",
+    description: "行程与费用预算",
+    icon: planeIcon,
+  },
+  {
+    value: "reimbursement",
+    label: "报销申请",
+    description: "费用与票据核对",
+    icon: receiptIcon,
+  },
+  {
+    value: "custom",
+    label: "自定义流程",
+    description: "已发布业务模板",
+    icon: workflowIcon,
+  },
+] as const;
 </script>
 
 <template>
@@ -15,32 +48,28 @@ defineProps<{ disabled: boolean }>();
       <strong>申请类型</strong>
       <span>选择要办理的业务</span>
     </div>
-    <el-radio-group v-model="kind" :disabled="disabled">
-      <el-radio-button
-        value="procurement"
-        :class="{ 'kind-selected': kind === 'procurement' }"
+    <div class="type-choice-list">
+      <label
+        v-for="choice in choices"
+        :key="choice.value"
+        :class="['type-choice', { 'kind-selected': kind === choice.value, disabled }]"
       >
-        <strong>采购申请</strong><small>物品与供应商报价</small>
-      </el-radio-button>
-      <el-radio-button
-        value="travel"
-        :class="{ 'kind-selected': kind === 'travel' }"
-      >
-        <strong>差旅申请</strong><small>行程与费用预算</small>
-      </el-radio-button>
-      <el-radio-button
-        value="reimbursement"
-        :class="{ 'kind-selected': kind === 'reimbursement' }"
-      >
-        <strong>报销申请</strong><small>费用与票据核对</small>
-      </el-radio-button>
-      <el-radio-button
-        value="custom"
-        :class="{ 'kind-selected': kind === 'custom' }"
-      >
-        <strong>自定义流程</strong><small>已发布业务模板</small>
-      </el-radio-button>
-    </el-radio-group>
+        <input
+          v-model="kind"
+          type="radio"
+          name="application-kind"
+          :value="choice.value"
+          :disabled="disabled"
+        />
+        <span class="type-choice-icon" aria-hidden="true">
+          <Icon :icon="choice.icon" />
+        </span>
+        <span class="type-choice-copy">
+          <strong>{{ choice.label }}</strong>
+          <small>{{ choice.description }}</small>
+        </span>
+      </label>
+    </div>
     <p v-if="disabled" class="type-lock-note">草稿创建后不能更改申请类型。</p>
   </aside>
 </template>
@@ -49,7 +78,8 @@ defineProps<{ disabled: boolean }>();
 .application-type-panel {
   position: sticky;
   top: 92px;
-  padding: 18px 10px 12px;
+  min-width: 0;
+  padding: 16px 10px 12px;
   border: 1px solid var(--app-line);
   border-radius: 8px;
   background: rgba(255, 255, 255, 0.72);
@@ -76,55 +106,91 @@ defineProps<{ disabled: boolean }>();
   line-height: 1.55;
 }
 
-.application-type-panel :deep(.el-radio-group) {
+.type-choice-list {
   display: grid;
   width: 100%;
   gap: 4px;
   padding-top: 10px;
 }
-
-.application-type-panel :deep(.el-radio-button) {
+.type-choice {
+  position: relative;
+  min-width: 0;
+  display: flex;
+  align-items: center;
   width: 100%;
-}
-.application-type-panel :deep(.el-radio-button__inner) {
-  display: grid;
-  width: 100%;
-  gap: 3px;
-  padding: 11px 10px;
-  border: 0 !important;
-  border-radius: 6px !important;
-  background: transparent !important;
-  box-shadow: none !important;
+  gap: 10px;
+  padding: 10px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
   color: var(--app-ink-soft);
   text-align: left;
+  cursor: pointer;
 }
-.application-type-panel :deep(.el-radio-button__inner:hover) {
-  background: #f0f5f3 !important;
+.type-choice > input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  opacity: 0;
+}
+.type-choice:focus-within {
+  outline: 3px solid var(--app-focus);
+  outline-offset: 1px;
+}
+.type-choice-icon {
+  width: 34px;
+  height: 34px;
+  display: grid;
+  place-items: center;
+  flex: 0 0 auto;
+  border-radius: 6px;
+  background: rgba(23, 107, 104, .08);
+  color: var(--app-primary);
+}
+.type-choice-icon svg { width: 17px; height: 17px; }
+.type-choice-copy {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  line-height: 1.35;
+}
+.type-choice:hover {
+  background: #f0f5f3;
   color: var(--app-primary-strong);
 }
-.application-type-panel
-  :deep(.el-radio-button.kind-selected .el-radio-button__inner) {
-  background: var(--app-primary-soft) !important;
+.type-choice.kind-selected {
+  background: var(--app-primary-soft);
   color: var(--app-primary-strong);
 }
-.application-type-panel :deep(.el-radio-button__inner strong) {
+.type-choice.disabled { cursor: not-allowed; opacity: .65; }
+.type-choice strong {
+  display: block;
   font-size: 14px;
+  white-space: nowrap;
 }
-.application-type-panel :deep(.el-radio-button__inner small) {
+.type-choice small {
+  display: block;
+  overflow: hidden;
+  max-width: 100%;
   color: var(--app-muted);
   font-size: 11px;
   font-weight: 400;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 @media (max-width: 960px) {
   .application-type-panel {
     position: static;
   }
-  .application-type-panel :deep(.el-radio-group) {
+  .type-choice-list {
     grid-template-columns: repeat(4, 1fr);
   }
-  .application-type-panel :deep(.el-radio-button__inner) {
-    text-align: center;
+  .type-choice {
+    justify-content: center;
   }
   .type-panel-heading {
     display: none;
@@ -132,7 +198,7 @@ defineProps<{ disabled: boolean }>();
 }
 
 @media (max-width: 720px) {
-  .application-type-panel :deep(.el-radio-group) {
+  .type-choice-list {
     grid-template-columns: 1fr 1fr;
   }
 }

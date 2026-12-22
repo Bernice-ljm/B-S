@@ -305,6 +305,7 @@ onMounted(() => {
         :items="items"
         :total="total"
         :busy="busy"
+        :selected-id="selected?.id ?? null"
         :status-labels="statusLabel"
         @search="loadList"
         @select="loadVersion"

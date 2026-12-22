@@ -1,4 +1,13 @@
 <script setup lang="ts">
+import {
+  ElAlert,
+  ElButton,
+  ElCard,
+  ElFormItem,
+  ElInput,
+  ElOption,
+  ElSelect,
+} from "element-plus";
 import type { AdminUser } from "@/api/admin";
 import { useWorkflowNodeEditor } from "@/composables/useWorkflowNodeEditor";
 import type { WorkflowNodeEditorModel } from "./workflowVisualization";

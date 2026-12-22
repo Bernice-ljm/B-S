@@ -19,6 +19,19 @@ async function installApi(page: Page) {
     })
     if (path === '/api/auth/me') return json(user)
     if (path === '/api/notifications/unread-count') return json({ count: 3 })
+    if (path === '/api/notifications') return json({
+      items: [], total: 0, page: 0, size: 5,
+    })
+    if (path === '/api/statistics/me') return json({
+      applications: {
+        total: 6, draft: 1, submitted: 5, inApproval: 2,
+        approved: 2, completed: 2, rejected: 1, withdrawn: 0,
+      },
+      applicationTypes: [],
+      applicationStatuses: [],
+      pendingTasks: { total: 1, applicationTypes: [], nodes: [] },
+      handledTasks: { total: 4, approved: 3, rejected: 1, applicationTypes: [] },
+    })
     if (path === '/api/applications/templates/published') return json([])
     if (path === '/api/applications/reimbursement-sources') return json([])
     if (path === '/api/applications/travel-companion-options') return json([])
@@ -28,10 +41,26 @@ async function installApi(page: Page) {
         submittedAt: null, createdAt: '2026-12-20T09:00:00', completedAt: null }],
       total: 1, page: 0, size: 20,
     })
+    if (path === '/api/workflow/tasks/pending') return json({
+      items: [], total: 1, page: 0, size: 5,
+    })
     if (path === '/api/applications/42') return json({ message: '只验证详情路由导航' }, 404)
     return json({ message: `Unexpected request ${route.request().method()} ${path}` }, 404)
   })
 }
+
+test('dashboard uses live API values and provides task-oriented navigation', async ({ page }) => {
+  await installApi(page)
+  await page.goto('/dashboard')
+
+  await expect(page.getByRole('heading', { name: '界面审查用户，欢迎回来' })).toBeVisible()
+  await expect(page.getByText('我的申请').first()).toBeVisible()
+  await expect(page.locator('.summary-strip').getByText('6', { exact: true })).toBeVisible()
+  await expect(page.getByRole('link', { name: /采购申请/ })).toHaveAttribute(
+    'href',
+    '/applications/new?type=procurement',
+  )
+})
 
 test('top navigation aligns, form labels keep spacing and details use a real route link', async ({ page }) => {
   await installApi(page)
@@ -52,7 +81,7 @@ test('top navigation aligns, form labels keep spacing and details use a real rou
   expect(notificationBox?.height).toBe(profileBox?.height)
 
   await page.goto('/applications')
-  const detail = page.getByRole('link', { name: '详情' })
+  const detail = page.getByRole('link', { name: '详情', exact: true })
   await expect(detail).toHaveAttribute('href', '/applications/42')
   await detail.click()
   await expect(page).toHaveURL(/\/applications\/42$/)

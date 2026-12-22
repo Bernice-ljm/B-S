@@ -557,8 +557,8 @@ function rememberAttachment(file: AttachmentView) {
 <style scoped>
 .application-builder {
   display: grid;
-  grid-template-columns: 210px minmax(0, 1fr);
-  gap: 18px;
+  grid-template-columns: 252px minmax(0, 1fr);
+  gap: 22px;
   align-items: start;
 }
 .application-form-card {
