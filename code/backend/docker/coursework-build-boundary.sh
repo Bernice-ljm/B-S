@@ -6,22 +6,6 @@ fail() {
     exit 1
 }
 
-check_input() {
-    root=${1:-.}
-    [ -d "$root/src" ] || fail "source root is missing: $root/src"
-
-    matches=$(find "$root/src" -type f \( \
-        -path '*/db/migration/V9__*.sql' -o \
-        -name 'OrganizationManagementMigrationTests.java' \
-    \) -print)
-    if [ -n "$matches" ]; then
-        printf '%s\n' "$matches" >&2
-        fail "deferred V9 input entered the Docker build stage"
-    fi
-
-    echo "COURSEWORK_BUILD_BOUNDARY_INPUT_OK: deferred V9 SQL/test count=0"
-}
-
 check_jar() {
     target=${1:-target}
     [ -d "$target" ] || fail "Maven target directory is missing: $target"
@@ -66,17 +50,7 @@ EOF
     fi
 
     migration_count=$(wc -l < "$migrations" | tr -d ' ')
-    echo "COURSEWORK_BUILD_BOUNDARY_JAR_OK: migration count=$migration_count; formal versions=V1-V8,V10-V12; V9 count=0"
+    echo "COURSEWORK_BUILD_BOUNDARY_JAR_OK: migration count=$migration_count; formal versions=V1-V8,V10-V12"
 }
 
-case ${1:-} in
-    input)
-        check_input "${2:-.}"
-        ;;
-    jar)
-        check_jar "${2:-target}"
-        ;;
-    *)
-        fail "usage: $0 {input <source-root>|jar <target-directory>}"
-        ;;
-esac
+check_jar "${1:-target}"

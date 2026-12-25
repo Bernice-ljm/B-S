@@ -16,7 +16,7 @@ class HierarchicalIdentityAdministrationMigrationTests {
     private final String username=required("BONUS_MIGRATION_DB_USERNAME");
     private final String password=required("BONUS_MIGRATION_DB_PASSWORD");
 
-    @Test void v10UpgradesToV11WithProtectedRootAndDepartmentRolesWithoutV9() throws Exception {
+    @Test void v10UpgradesToV11WithProtectedRootAndDepartmentRoles() throws Exception {
         String schema="it_admin_v11_"+UUID.randomUUID().toString().replace("-","");
         create(schema);
         try {

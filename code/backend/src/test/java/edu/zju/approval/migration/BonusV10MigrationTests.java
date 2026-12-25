@@ -17,7 +17,7 @@ class BonusV10MigrationTests {
     private final String password = required("BONUS_MIGRATION_DB_PASSWORD");
 
     @Test
-    void v8DatabaseUpgradesDirectlyToV10WithoutV9AndPreservesExistingData() throws Exception {
+    void v8DatabaseUpgradesDirectlyToV10AndPreservesExistingData() throws Exception {
         String schema = "it_bonus_v10_" + UUID.randomUUID().toString().replace("-", "");
         create(schema);
         try {

@@ -20,7 +20,7 @@ class CourseworkFlywayBoundaryConfigurationTests {
     }
 
     @Test
-    void rejectsDeferredV9AsTargetBeforeMigration() {
+    void rejectsMissingVersionAsTargetBeforeMigration() {
         Flyway flyway = Flyway.configure()
                 .dataSource("jdbc:mysql://127.0.0.1:1/not_connected", "unused", "unused")
                 .locations(CourseworkFlywayBoundaryConfiguration.COURSEWORK_LOCATION)

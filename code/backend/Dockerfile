@@ -7,10 +7,8 @@ RUN chmod +x mvnw
 RUN --mount=type=cache,target=/root/.m2 ./mvnw -B -ntp dependency:go-offline
 COPY docker/coursework-build-boundary.sh docker/coursework-build-boundary.sh
 COPY src/ src/
-RUN chmod +x docker/coursework-build-boundary.sh \
-    && ./docker/coursework-build-boundary.sh input .
 RUN --mount=type=cache,target=/root/.m2 ./mvnw -B -ntp clean package -DskipTests
-RUN ./docker/coursework-build-boundary.sh jar target
+RUN sh docker/coursework-build-boundary.sh target
 
 FROM eclipse-temurin:21-jre-alpine
 
