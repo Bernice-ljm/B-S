@@ -22,11 +22,19 @@ import { authState } from "@/api/auth";
 import { refreshActionQueues } from "@/api/actionQueues";
 import { readableHttpError } from "@/api/http";
 import { confirmAction, showActionFeedback } from "@/utils/actionFeedback";
-import type { ApplicationDetails, ProgressItem } from "@/api/types";
+import type { ApplicationDetails, ExpenseType, ProgressItem } from "@/api/types";
+import { expenseLabels, readProcurementRemarks } from "@/utils/applicationCategories";
 
 const route = useRoute();
 const router = useRouter();
 const data = ref<ApplicationDetails>();
+const procurementNotes = computed(() =>
+  data.value?.procurement ? readProcurementRemarks(data.value.remarks ?? "") : null,
+);
+
+function expenseLabel(row: { expenseType: ExpenseType }) {
+  return expenseLabels[row.expenseType] ?? "其他";
+}
 const loading = ref(true);
 const error = ref("");
 const acting = ref(false);
@@ -333,12 +341,15 @@ onMounted(load);
               >
             </el-descriptions-item>
             <el-descriptions-item label="说明" :span="2">{{
-              data.remarks || "—"
+              (procurementNotes?.notes ?? data.remarks) || "—"
             }}</el-descriptions-item>
           </el-descriptions>
           <template v-if="data.procurement">
             <h3>采购信息</h3>
             <el-descriptions :column="2" border>
+              <el-descriptions-item v-if="procurementNotes?.category" label="采购类别" :span="2">
+                {{ procurementNotes.category }}
+              </el-descriptions-item>
               <el-descriptions-item label="采购事由" :span="2">{{
                 data.procurement.reason
               }}</el-descriptions-item>
@@ -553,7 +564,7 @@ onMounted(load);
             <h3>费用明细</h3>
             <el-table :data="data.reimbursement.expenseItems" size="small">
               <el-table-column prop="sequenceNo" label="序号" width="70" />
-              <el-table-column prop="expenseType" label="类别" width="130" />
+              <el-table-column prop="expenseType" label="类别" width="150" :formatter="expenseLabel" />
               <el-table-column prop="incurredAt" label="发生日期" width="120" />
               <el-table-column
                 prop="purpose"

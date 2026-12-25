@@ -100,7 +100,7 @@ export interface TravelDraftRequest {
   }>
   attachmentIds: number[]
 }
-export type ExpenseType = 'TRANSPORT' | 'ACCOMMODATION' | 'MEALS' | 'OFFICE' | 'OTHER'
+export type ExpenseType = keyof typeof import('@/utils/applicationCategories').expenseLabels
 export interface ReimbursementSourceOption {
   id: number; applicationNo: string; applicationType: 'PROCUREMENT' | 'TRAVEL'
   title: string; sourceBudgetMinor: number; approvedAt: string

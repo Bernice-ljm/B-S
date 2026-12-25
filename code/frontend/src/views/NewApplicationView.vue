@@ -3,6 +3,7 @@ import {
   ElAlert,
   ElButton,
   ElCard,
+  ElDatePicker,
   ElForm,
   ElFormItem,
   ElInput,
@@ -35,6 +36,7 @@ import ReimbursementApplicationFields, {
   type ReimbursementApplicationForm,
 } from "@/components/applications/ReimbursementApplicationFields.vue";
 import { useReceiptOcr } from "@/composables/useReceiptOcr";
+import { procurementRemarks, readProcurementRemarks } from "@/utils/applicationCategories";
 
 const route = useRoute();
 const router = useRouter();
@@ -70,6 +72,7 @@ const kindMeta = {
 const selectedKindMeta = computed(() => kindMeta[kind.value]);
 
 const form = reactive<ProcurementApplicationForm>({
+  category: "",
   title: "",
   remarks: "",
   reason: "",
@@ -99,6 +102,37 @@ const reimbursement = reactive<ReimbursementApplicationForm>({
   overBudgetReason: "",
   expenses: [],
 });
+const customDate = ref("");
+const titleDate = computed(() => {
+  switch (kind.value) {
+    case "procurement":
+      return form.expectedDate;
+    case "travel":
+      return travel.startAt?.slice(0, 10);
+    case "reimbursement":
+      return reimbursement.expenses.map(item => item.incurredAt).filter(Boolean).sort()[0];
+    case "custom":
+      return customDate.value;
+  }
+});
+const dateSource = computed(() => ({
+  procurement: "期望日期",
+  travel: "出发时间",
+  reimbursement: "最早费用日期",
+  custom: "事项日期",
+})[kind.value]);
+
+const titlePrefix = /^【([0-9]{4}-[0-9]{2}-[0-9]{2})】/;
+const subjectLimit = 200 - "【YYYY-MM-DD】".length;
+
+function applicationTitle() {
+  const subject = form.title.trim().replace(titlePrefix, "").trim();
+  if (!subject) throw new Error("请填写申请事项。");
+  if (!titleDate.value) throw new Error(`请先填写${dateSource.value}，标题会自动带上日期。`);
+  if (subject.length > subjectLimit) throw new Error(`申请事项最多填写 ${subjectLimit} 个字符。`);
+  return `【${titleDate.value}】${subject}`;
+}
+
 const customValues = reactive<Record<number, string>>({});
 const customAttachmentIds = reactive<Record<number, number[]>>({});
 const minor = (value: number) => {
@@ -130,8 +164,8 @@ function newQuote(selected = false) {
 }
 function procurementBody() {
   return {
-    title: form.title,
-    remarks: form.remarks || null,
+    title: applicationTitle(),
+    remarks: procurementRemarks(form.category, form.remarks),
     reason: form.reason,
     expectedDate: form.expectedDate,
     budgetMinor: minor(form.budgetYuan),
@@ -163,7 +197,7 @@ function customBody() {
   );
   if (!template) throw new Error("请选择已发布模板");
   return {
-    title: form.title,
+    title: applicationTitle(),
     remarks: form.remarks || null,
     templateVersionId: template.templateVersionId,
     totalAmountMinor: 0,
@@ -182,7 +216,7 @@ function customBody() {
 function travelBody(): TravelDraftRequest {
   if (!travel.startAt || !travel.endAt) throw new Error("请选择出发和返程时间");
   return {
-    title: form.title,
+    title: applicationTitle(),
     remarks: form.remarks || null,
     purpose: travel.purpose,
     origin: travel.origin,
@@ -212,7 +246,7 @@ function travelBody(): TravelDraftRequest {
 
 function reimbursementBody(): ReimbursementDraftRequest {
   return {
-    title: form.title,
+    title: applicationTitle(),
     remarks: form.remarks || null,
     explanation: reimbursement.explanation,
     sourceApplicationId: reimbursement.sourceApplicationId,
@@ -329,7 +363,8 @@ function fill(details: ApplicationDetails) {
         attachment.purpose === "APPLICATION" || attachment.purpose === "OTHER",
     )
     .map((attachment) => attachment.id);
-  form.title = details.title;
+  form.title = details.title.replace(titlePrefix, "").trim();
+  customDate.value = details.title.match(titlePrefix)?.[1] ?? "";
   form.remarks = details.remarks || "";
   kind.value =
     details.applicationType === "PROCUREMENT"
@@ -340,6 +375,9 @@ function fill(details: ApplicationDetails) {
           ? "reimbursement"
           : "custom";
   if (details.procurement) {
+    const { category, notes } = readProcurementRemarks(form.remarks);
+    form.category = category;
+    form.remarks = notes;
     form.reason = details.procurement.reason;
     form.expectedDate = details.procurement.expectedDate;
     form.budgetYuan = details.procurement.budgetMinor / 100;
@@ -494,9 +532,28 @@ function rememberAttachment(file: AttachmentView) {
           <span>{{ editing ? "编辑草稿" : "新申请" }}</span>
         </div>
         <el-form label-position="top" class="form-grid floating-form">
-          <el-form-item label="申请标题" class="span-2"
-            ><el-input v-model="form.title" maxlength="200" show-word-limit
-          /></el-form-item>
+          <el-form-item label="申请标题" :class="{ 'span-2': kind !== 'custom' }">
+            <el-input
+              v-model="form.title"
+              :maxlength="subjectLimit"
+              placeholder="填写申请事项"
+              show-word-limit
+            >
+              <template #prefix>
+                <span class="title-date" :class="{ pending: !titleDate }" :title="dateSource">
+                  {{ titleDate ? `【${titleDate}】` : dateSource }}
+                </span>
+              </template>
+            </el-input>
+          </el-form-item>
+          <el-form-item v-if="kind === 'custom'" label="事项日期" class="floating-field" required>
+            <el-date-picker
+              v-model="customDate"
+              type="date"
+              value-format="YYYY-MM-DD"
+              placeholder="选择事项日期"
+            />
+          </el-form-item>
           <el-form-item label="附加说明" class="span-2"
             ><el-input v-model="form.remarks" type="textarea" maxlength="2000"
           /></el-form-item>
@@ -555,6 +612,17 @@ function rememberAttachment(file: AttachmentView) {
 </template>
 
 <style scoped>
+.title-date {
+  color: var(--app-primary-strong);
+  white-space: nowrap;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+.title-date.pending {
+  color: var(--app-muted);
+  border-right: 1px solid var(--app-line);
+  padding-right: 10px;
+}
 .application-builder {
   display: grid;
   grid-template-columns: 252px minmax(0, 1fr);

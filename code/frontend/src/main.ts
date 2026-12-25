@@ -1,4 +1,19 @@
 import { createApp } from "vue";
+import {
+  ElAlert,
+  ElButton,
+  ElCheckbox,
+  ElDatePicker,
+  ElEmpty,
+  ElForm,
+  ElFormItem,
+  ElInput,
+  ElInputNumber,
+  ElOption,
+  ElSelect,
+  ElSkeleton,
+  ElTag,
+} from "element-plus";
 import "element-plus/es/components/alert/style/css";
 import "element-plus/es/components/badge/style/css";
 import "element-plus/es/components/button/style/css";
@@ -31,4 +46,11 @@ import App from "./App.vue";
 import router from "./router";
 import "./styles/base.css";
 
-createApp(App).use(router).mount("#app");
+const app = createApp(App);
+for (const component of [
+  ElAlert, ElButton, ElCheckbox, ElDatePicker, ElEmpty, ElForm, ElFormItem,
+  ElInput, ElInputNumber, ElOption, ElSelect, ElSkeleton, ElTag,
+]) {
+  app.component(component.name!, component);
+}
+app.use(router).mount("#app");

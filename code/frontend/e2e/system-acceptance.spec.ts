@@ -201,7 +201,9 @@ test('protected routes, CSRF, procurement approval and rejection', async ({ page
 test('two-node published template activates frozen assignees in order', async ({ page }) => {
   await login(page, 'employee.rd')
   await page.getByRole('button', { name: '新建申请' }).click()
-  await page.getByText('自定义模板', { exact: true }).click()
+  await page.getByRole('radio', { name: '自定义流程' }).click()
+  await page.getByLabel('事项日期').fill('2027-01-15')
+  await page.getByLabel('事项日期').press('Enter')
   await page.getByLabel('申请标题').fill(`浏览器自定义-${Date.now()}`)
   await page.getByText('请选择', { exact: true }).click()
   await page.getByText(/验收双节点模板/).click()

@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import type { AttachmentView } from "@/api/types";
+import { procurementCategories } from "@/utils/applicationCategories";
 import AttachmentPicker from "@/components/AttachmentPicker.vue";
 import ProcurementQuoteEditor, {
   type ProcurementQuoteForm,
@@ -14,6 +15,7 @@ export interface ProcurementItemForm {
 }
 
 export interface ProcurementApplicationForm {
+  category: string;
   title: string;
   remarks: string;
   reason: string;
@@ -66,21 +68,38 @@ function addQuote() {
   <el-form-item label="采购原因" class="span-2">
     <el-input v-model="model.reason" type="textarea" />
   </el-form-item>
-  <el-form-item label="期望日期">
-    <el-date-picker
-      v-model="model.expectedDate"
-      type="date"
-      value-format="YYYY-MM-DD"
-    />
+  <div class="procurement-summary span-2">
+    <el-form-item label="采购类别" class="floating-field">
+      <el-select
+        v-model="model.category"
+        placeholder="选择或搜索类别（选填）"
+        filterable
+        clearable
+        :value-on-clear="''"
+      >
+        <el-option
+          v-for="category in procurementCategories"
+          :key="category"
+          :label="category"
+          :value="category"
+        />
+      </el-select>
+    </el-form-item>
+    <el-form-item label="期望日期" class="floating-field">
+      <el-date-picker
+        v-model="model.expectedDate"
+        type="date"
+        placeholder="选择日期"
+        value-format="YYYY-MM-DD"
+      />
+    </el-form-item>
+    <el-form-item label="预算（元）" class="floating-field">
+      <el-input-number v-model="model.budgetYuan" :min="0" :precision="2" />
+    </el-form-item>
+  </div>
+  <el-form-item>
+    <el-checkbox v-model="model.singleSource">单一来源采购</el-checkbox>
   </el-form-item>
-  <el-form-item label="预算（元）">
-    <el-input-number v-model="model.budgetYuan" :min="0" :precision="2" />
-  </el-form-item>
-  <el-form-item
-    ><el-checkbox v-model="model.singleSource"
-      >单一来源采购</el-checkbox
-    ></el-form-item
-  >
   <el-form-item v-if="model.singleSource" label="单一来源说明">
     <el-input v-model="model.singleSourceReason" />
   </el-form-item>
@@ -185,6 +204,34 @@ function addQuote() {
 </template>
 
 <style scoped>
+.procurement-summary {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  column-gap: 20px;
+  container-type: inline-size;
+}
+.procurement-summary .floating-field {
+  grid-column: span 2;
+  min-width: 0;
+}
+.procurement-summary :deep(.el-input-number),
+.procurement-summary :deep(.el-date-editor),
+.procurement-summary :deep(.el-select__wrapper) {
+  height: 52px;
+}
+@container (max-width: 680px) {
+  .procurement-summary .floating-field:first-child {
+    grid-column: 1 / -1;
+  }
+  .procurement-summary .floating-field {
+    grid-column: span 3;
+  }
+}
+@container (max-width: 560px) {
+  .procurement-summary .floating-field {
+    grid-column: 1 / -1;
+  }
+}
 .procurement-row {
   grid-template-columns: minmax(180px, 1.5fr) minmax(140px, 1fr) minmax(
       110px,

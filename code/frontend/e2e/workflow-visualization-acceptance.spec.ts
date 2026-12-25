@@ -18,7 +18,9 @@ async function logout(page: Page) {
 async function createCustomApplication(page: Page, title: string): Promise<number> {
   await page.goto('/applications')
   await page.getByRole('button', { name: '新建申请' }).click()
-  await page.getByText('自定义模板', { exact: true }).click()
+  await page.getByRole('radio', { name: '自定义流程' }).click()
+  await page.getByLabel('事项日期').fill('2027-01-15')
+  await page.getByLabel('事项日期').press('Enter')
   await page.getByLabel('申请标题').fill(title)
   await page.getByText('请选择', { exact: true }).click()
   await page.getByText(/验收双节点模板/).click()

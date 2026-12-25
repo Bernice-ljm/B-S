@@ -215,6 +215,16 @@ class SubmissionDraftValidatorTests {
     }
 
     @Test
+    void acceptsDifferentExpenseCategoriesOnOneReimbursement() {
+        var expenses = List.of(
+                new ExpenseItem(101, 10, "PARKING_TOLLS", LocalDate.now(), 100, "Parking", true, "No ticket", 1),
+                new ExpenseItem(102, 10, "SHIPPING", LocalDate.now(), 200, "Postage", true, "No receipt", 2),
+                new ExpenseItem(103, 10, "OFFICE", LocalDate.now(), 300, "Paper", true, "No receipt", 3));
+        assertThatCode(() -> validator.validate(reimbursement(600L, expenses, List.of())))
+                .doesNotThrowAnyException();
+    }
+
+    @Test
     void rejectsAmountTypeDateSequenceReceiptAndCalculatedTotalMismatch() {
         var base = List.of(
                 new ExpenseItem(101, 10, "TRANSPORT", LocalDate.now(), 100, "Taxi", false, null, 1),

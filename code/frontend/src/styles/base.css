@@ -418,10 +418,12 @@ h3 { margin-top: 28px; }
 .login-footer { margin: 26px 0 0; padding-top: 20px; border-top: 1px solid var(--app-line); }
 
 /* Floating labels are reserved for task forms; filters and compact table controls stay unchanged. */
+.floating-form .floating-field,
 .floating-form .el-form-item:has(.el-input):not(:has(.el-date-editor)) {
   position: relative;
   padding-top: 8px;
 }
+.floating-form .el-form-item.floating-field > .el-form-item__label,
 .floating-form .el-form-item:has(.el-input):not(:has(.el-date-editor)) > .el-form-item__label {
   position: absolute;
   z-index: 3;
@@ -438,9 +440,12 @@ h3 { margin-top: 28px; }
   pointer-events: none;
   transition: color 180ms ease;
 }
+.floating-form .el-form-item.floating-field:focus-within > .el-form-item__label,
 .floating-form .el-form-item:has(.el-input):not(:has(.el-date-editor)):focus-within > .el-form-item__label {
   color: var(--app-primary);
 }
+.floating-form .floating-field .el-select__wrapper,
+.floating-form .floating-field .el-input__wrapper,
 .floating-form .el-form-item:has(.el-input):not(:has(.el-date-editor)) .el-input__wrapper {
   min-height: 52px;
   padding-top: 7px;

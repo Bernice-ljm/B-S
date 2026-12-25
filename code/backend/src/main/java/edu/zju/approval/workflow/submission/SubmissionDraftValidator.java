@@ -6,6 +6,7 @@ import edu.zju.approval.application.draft.ProcurementDraft;
 import edu.zju.approval.application.draft.ReimbursementDraft;
 import edu.zju.approval.application.draft.TemplateFieldType;
 import edu.zju.approval.application.draft.TravelDraft;
+import edu.zju.approval.application.web.ExpenseType;
 import org.springframework.stereotype.Component;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 
@@ -165,8 +166,7 @@ public final class SubmissionDraftValidator {
                         || !sequences.add(item.sequenceNo())) {
                     throw invalid("REIMBURSEMENT_EXPENSE_INVALID", "expense lines must have unique IDs and order");
                 }
-                if (!Set.of("TRANSPORT", "ACCOMMODATION", "MEALS", "OFFICE", "OTHER")
-                        .contains(item.expenseType())) {
+                if (!ExpenseType.supports(item.expenseType())) {
                     throw invalid("REIMBURSEMENT_EXPENSE_TYPE_INVALID", "expense type is invalid");
                 }
                 if (item.incurredAt() == null || item.incurredAt().isAfter(java.time.LocalDate.now())

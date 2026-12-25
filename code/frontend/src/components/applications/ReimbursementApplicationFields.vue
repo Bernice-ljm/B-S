@@ -7,6 +7,7 @@ import type {
   ReimbursementSourceOption,
 } from "@/api/types";
 import AttachmentPicker from "@/components/AttachmentPicker.vue";
+import { expenseLabels } from "@/utils/applicationCategories";
 
 export interface ReimbursementExpenseForm {
   expenseType: ExpenseType;
@@ -51,9 +52,11 @@ const totalMinor = computed(() =>
 );
 
 function addExpense() {
+  const today = new Date();
+  const localDate = new Date(today.getTime() - today.getTimezoneOffset() * 60_000);
   model.value.expenses.push({
     expenseType: "OTHER",
-    incurredAt: new Date().toISOString().slice(0, 10),
+    incurredAt: localDate.toISOString().slice(0, 10),
     amountYuan: 0,
     purpose: "",
     noReceiptException: false,
@@ -133,19 +136,17 @@ function sourceLabel(source: ReimbursementSourceOption): string {
         >删除费用</el-button
       >
     </div>
-    <label class="compact-field"
-      ><span>费用类别</span
-      ><el-select v-model="expense.expenseType" placeholder="请选择费用类别">
-        <el-option label="交通" value="TRANSPORT" /><el-option
-          label="住宿"
-          value="ACCOMMODATION"
+    <label class="compact-field">
+      <span>费用类别</span>
+      <el-select v-model="expense.expenseType" filterable placeholder="选择或搜索费用类别">
+        <el-option
+          v-for="(label, code) in expenseLabels"
+          :key="code"
+          :label="label"
+          :value="code"
         />
-        <el-option label="餐饮" value="MEALS" /><el-option
-          label="办公"
-          value="OFFICE"
-        />
-        <el-option label="其他" value="OTHER" /> </el-select
-    ></label>
+      </el-select>
+    </label>
     <label class="compact-field"
       ><span>发生日期</span
       ><el-date-picker
