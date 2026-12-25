@@ -15,7 +15,7 @@ import org.springframework.stereotype.Repository;
     havingValue = "true",
     matchIfMissing = true
 )
-final class AdminDepartmentRepository {
+class AdminDepartmentRepository {
 
     private final JdbcTemplate jdbc;
 

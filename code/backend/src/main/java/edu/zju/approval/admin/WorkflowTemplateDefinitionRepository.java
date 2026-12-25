@@ -16,7 +16,7 @@ import org.springframework.stereotype.Repository;
     havingValue = "true",
     matchIfMissing = true
 )
-final class WorkflowTemplateDefinitionRepository {
+class WorkflowTemplateDefinitionRepository {
 
     private final JdbcTemplate jdbc;
 

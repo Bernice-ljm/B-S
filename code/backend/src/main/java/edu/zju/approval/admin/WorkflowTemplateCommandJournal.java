@@ -17,7 +17,7 @@ import org.springframework.stereotype.Repository;
     havingValue = "true",
     matchIfMissing = true
 )
-final class WorkflowTemplateCommandJournal {
+class WorkflowTemplateCommandJournal {
 
     private final JdbcTemplate jdbc;
     private final ObjectMapper json;

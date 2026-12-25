@@ -13,7 +13,7 @@ import org.springframework.stereotype.Repository;
     havingValue = "true",
     matchIfMissing = true
 )
-final class IdentityReviewRepository {
+class IdentityReviewRepository {
 
     private final JdbcTemplate jdbc;
 
