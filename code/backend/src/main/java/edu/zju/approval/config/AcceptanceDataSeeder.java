@@ -49,7 +49,7 @@ public class AcceptanceDataSeeder implements ApplicationRunner {
         );
         if (count != null && count == 0) {
             jdbc.update(
-                "INSERT INTO workflow_templates (template_key,name,status,created_by) VALUES ('ACCEPTANCE_TWO_NODE','楠屾敹鍙岃妭鐐规ā鏉?,'PUBLISHED',1)"
+                "INSERT INTO workflow_templates (template_key,name,status,created_by) VALUES ('ACCEPTANCE_TWO_NODE','验收双节点模板','PUBLISHED',1)"
             );
             Long templateId = jdbc.queryForObject(
                 "SELECT id FROM workflow_templates WHERE template_key='ACCEPTANCE_TWO_NODE'",
@@ -65,20 +65,20 @@ public class AcceptanceDataSeeder implements ApplicationRunner {
                 templateId
             );
             jdbc.update(
-                "INSERT INTO template_fields (template_version_id,field_key,label,data_type,required,sequence_no) VALUES (?,'purpose','鐢ㄩ€?,'TEXT',TRUE,1)",
+                "INSERT INTO template_fields (template_version_id,field_key,label,data_type,required,sequence_no) VALUES (?,'purpose','用途','TEXT',TRUE,1)",
                 versionId
             );
             jdbc.update(
                 "INSERT INTO template_nodes " +
                     "(template_version_id,sequence_no,node_name,approval_mode,duty_key,assignee_rule) " +
-                    "VALUES (?,1,'閮ㄩ棬璐熻矗浜哄鎵?,'SINGLE','DEPARTMENT_MANAGER',CAST(? AS JSON))",
+                    "VALUES (?,1,'部门负责人审批','SINGLE','DEPARTMENT_MANAGER',CAST(? AS JSON))",
                 versionId,
                 "{\"schemaVersion\":1,\"type\":\"APPLICANT_DEPARTMENT_DUTY\"}"
             );
             jdbc.update(
                 "INSERT INTO template_nodes " +
                     "(template_version_id,sequence_no,node_name,approval_mode,duty_key,assignee_rule) " +
-                    "VALUES (?,2,'璐㈠姟鎸囧畾瀹℃壒','SINGLE','DIRECT_USER',CAST(? AS JSON))",
+                    "VALUES (?,2,'财务指定审批','SINGLE','DIRECT_USER',CAST(? AS JSON))",
                 versionId,
                 "{\"schemaVersion\":1,\"type\":\"DIRECT_USER\",\"userId\":6}"
             );
@@ -96,10 +96,10 @@ public class AcceptanceDataSeeder implements ApplicationRunner {
         );
         seedDepartmentStatisticsAccounts(passwordEncoder.encode(password));
         seedDepartmentStatisticsApplications(acceptanceVersionId);
-        seedBonusWorkflowTemplate("ACCEPTANCE_MULTI_ALL", "楠屾敹浼氱娴佺▼", "ALL");
+        seedBonusWorkflowTemplate("ACCEPTANCE_MULTI_ALL", "验收会签流程", "ALL");
         seedBonusWorkflowTemplate(
             "ACCEPTANCE_MULTI_ANY",
-            "楠屾敹鎴栫娴佺▼",
+            "验收或签流程",
             "ANY_ONE"
         );
     }
@@ -133,20 +133,20 @@ public class AcceptanceDataSeeder implements ApplicationRunner {
         );
         jdbc.update(
             "INSERT INTO template_fields(template_version_id,field_key,label,data_type,required,sequence_no) " +
-                "VALUES (?,'purpose','鐢ㄩ€?,'TEXT',TRUE,1)",
+                "VALUES (?,'purpose','用途','TEXT',TRUE,1)",
             versionId
         );
         jdbc.update(
             "INSERT INTO template_nodes(template_version_id,sequence_no,node_name,approval_mode,duty_key,assignee_rule) " +
                 "VALUES (?,1,?,?,'DIRECT_USERS',CAST(? AS JSON))",
             versionId,
-            "ALL".equals(mode) ? "澶氫汉浼氱" : "澶氫汉鎴栫",
+            "ALL".equals(mode) ? "多人会签" : "多人或签",
             mode,
             "{\"schemaVersion\":1,\"type\":\"DIRECT_USERS\",\"userIds\":[3,7]}"
         );
         jdbc.update(
             "INSERT INTO template_nodes(template_version_id,sequence_no,node_name,approval_mode,duty_key,assignee_rule) " +
-                "VALUES (?,2,'璐㈠姟澶嶆牳','SINGLE','DIRECT_USER',CAST(? AS JSON))",
+                "VALUES (?,2,'财务复核','SINGLE','DIRECT_USER',CAST(? AS JSON))",
             versionId,
             "{\"schemaVersion\":1,\"type\":\"DIRECT_USER\",\"userId\":6}"
         );
@@ -163,12 +163,12 @@ public class AcceptanceDataSeeder implements ApplicationRunner {
                 "SELECT ?,?,'DISABLED' WHERE NOT EXISTS " +
                 "(SELECT 1 FROM departments WHERE department_code=?)",
             AcceptanceDepartmentStatisticsFixture.DISABLED_DEPARTMENT_CODE,
-            "楠屾敹鍋滅敤閮ㄩ棬",
+            "验收停用部门",
             AcceptanceDepartmentStatisticsFixture.DISABLED_DEPARTMENT_CODE
         );
         jdbc.update(
             "UPDATE departments SET name=?,status='DISABLED' WHERE department_code=?",
-            "楠屾敹鍋滅敤閮ㄩ棬",
+            "验收停用部门",
             AcceptanceDepartmentStatisticsFixture.DISABLED_DEPARTMENT_CODE
         );
         Long disabledDepartmentId = jdbc.queryForObject(
@@ -257,7 +257,7 @@ public class AcceptanceDataSeeder implements ApplicationRunner {
                 jdbc.update(
                     "INSERT INTO procurement_details " +
                         "(application_id,reason,expected_date,budget_minor,single_source) " +
-                        "SELECT ?,'閮ㄩ棬缁熻楠屾敹閲囪喘','2026-12-31',?,FALSE WHERE NOT EXISTS " +
+                        "SELECT ?,'部门统计验收采购','2026-12-31',?,FALSE WHERE NOT EXISTS " +
                         "(SELECT 1 FROM procurement_details WHERE application_id=?)",
                     applicationId,
                     fixture.amountMinor(),
@@ -267,7 +267,7 @@ public class AcceptanceDataSeeder implements ApplicationRunner {
                     "INSERT INTO procurement_items " +
                         "(procurement_id,item_name,specification,quantity,unit,unit_price_minor," +
                         "line_total_minor,sequence_no) " +
-                        "SELECT ?,'楠屾敹鐗╁搧','缁熻澶瑰叿',1,'浠?,?,?,1 WHERE NOT EXISTS " +
+                        "SELECT ?,'验收物品','统计夹具',1,'件',?,?,1 WHERE NOT EXISTS " +
                         "(SELECT 1 FROM procurement_items WHERE procurement_id=? AND sequence_no=1)",
                     applicationId,
                     fixture.amountMinor(),
@@ -279,7 +279,7 @@ public class AcceptanceDataSeeder implements ApplicationRunner {
                 "INSERT INTO travel_details " +
                     "(application_id,purpose,origin,destination,start_at,end_at,budget_minor," +
                     "duration_days,transport_mode) " +
-                    "SELECT ?,'閮ㄩ棬缁熻楠屾敹宸梾','鏉窞','涓婃捣','2026-12-10 09:00:00.000'," +
+                    "SELECT ?,'部门统计验收差旅','杭州','上海','2026-12-10 09:00:00.000'," +
                     "'2026-12-11 18:00:00.000',?,2,'RAIL' WHERE NOT EXISTS " +
                     "(SELECT 1 FROM travel_details WHERE application_id=?)",
                 applicationId,
@@ -290,7 +290,7 @@ public class AcceptanceDataSeeder implements ApplicationRunner {
                 jdbc.update(
                     "INSERT INTO reimbursement_details " +
                         "(application_id,source_application_id,explanation,budget_policy_snapshot) " +
-                        "SELECT ?,NULL,'閮ㄩ棬缁熻楠屾敹鎶ラ攢','WARN_ONLY' WHERE NOT EXISTS " +
+                        "SELECT ?,NULL,'部门统计验收报销','WARN_ONLY' WHERE NOT EXISTS " +
                         "(SELECT 1 FROM reimbursement_details WHERE application_id=?)",
                     applicationId,
                     applicationId
@@ -299,7 +299,7 @@ public class AcceptanceDataSeeder implements ApplicationRunner {
                     "INSERT INTO expense_items " +
                         "(reimbursement_id,expense_type,incurred_at,amount_minor,purpose," +
                         "no_receipt_exception,exception_reason,sequence_no) " +
-                        "SELECT ?,'OTHER','2026-12-03',?,'閮ㄩ棬缁熻楠屾敹',TRUE,'楠屾敹澶瑰叿鏃犵エ鎹?,1 " +
+                        "SELECT ?,'OTHER','2026-12-03',?,'部门统计验收',TRUE,'验收夹具无票据',1 " +
                         "WHERE NOT EXISTS (SELECT 1 FROM expense_items " +
                         "WHERE reimbursement_id=? AND sequence_no=1)",
                     applicationId,
@@ -310,7 +310,7 @@ public class AcceptanceDataSeeder implements ApplicationRunner {
             case "CUSTOM" -> jdbc.update(
                 "INSERT INTO application_field_values " +
                     "(application_id,template_version_id,template_field_id,value_text) " +
-                    "SELECT ?,?,f.id,'閮ㄩ棬缁熻楠屾敹鑷畾涔夌敤閫? FROM template_fields f " +
+                    "SELECT ?,?,f.id,'部门统计验收自定义用途' FROM template_fields f " +
                     "WHERE f.template_version_id=? AND f.field_key='purpose' AND NOT EXISTS " +
                     "(SELECT 1 FROM application_field_values v " +
                     "WHERE v.application_id=? AND v.template_field_id=f.id)",
